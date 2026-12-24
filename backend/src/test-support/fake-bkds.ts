@@ -110,21 +110,27 @@ export async function startFakeBkds(opts: FakeBkdsOptions): Promise<FakeBkds> {
     };
   };
 
+  const between = (acts: InnovaActivity[], from: number, to: number) =>
+    acts
+      .filter((a) => Date.parse(a.activity_time) >= from && Date.parse(a.activity_time) <= to)
+      .sort((a, b) => Date.parse(a.activity_time) - Date.parse(b.activity_time));
+
   const summaryRows = (q: URLSearchParams): InnovaDailySummary[] => {
     const from = new Date(q.get('start_time')!).getTime();
     const to = new Date(q.get('end_time')!).getTime();
     const rows: InnovaDailySummary[] = [];
     for (const [uuid, acts] of fake.activities) {
-      const times = acts
-        .map((a) => a.activity_time)
-        .filter((t) => new Date(t).getTime() >= from && new Date(t).getTime() <= to)
-        .sort();
-      if (!times.length) continue;
+      const inRange = between(acts, from, to);
+      if (!inRange.length) continue;
+      // Gerçek sunucu yöne bakar: first_entry ilk "giriş", last_exit son "çıkış"
+      // okumasıdır. O yönde okuma yoksa ilk/son okumayı koyar.
+      const entries = inRange.filter((a) => a.activity_type === 'entry');
+      const exits = inRange.filter((a) => a.activity_type === 'exit');
       rows.push({
         individual_uuid: uuid,
         has_manuel_match: false,
-        first_entry: times[0],
-        last_exit: times[times.length - 1],
+        first_entry: (entries[0] ?? inRange[0]).activity_time,
+        last_exit: (exits[exits.length - 1] ?? inRange[inRange.length - 1]).activity_time,
       });
     }
     return rows.sort((a, b) => b.first_entry.localeCompare(a.first_entry));
@@ -148,7 +154,11 @@ export async function startFakeBkds(opts: FakeBkdsOptions): Promise<FakeBkds> {
       return;
     }
     if (path === '/api/activities/individual-activity/') {
-      const acts = fake.activities.get(u.searchParams.get('individual') ?? '') ?? [];
+      const acts = between(
+        fake.activities.get(u.searchParams.get('individual') ?? '') ?? [],
+        Date.parse(u.searchParams.get('start_time')!),
+        Date.parse(u.searchParams.get('end_time')!),
+      );
       return send(200, paginate(acts, u.searchParams));
     }
     if (path === '/api/activities/bkmsy-individuals/') {

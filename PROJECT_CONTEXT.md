@@ -189,7 +189,7 @@ Kurumda geçirilen süre  →  Ders sayısı
 
 **Sadece öğrenci** için (individual_type=1). Personel (individual_type=2) için ders rozeti gösterilmez.
 
-Hesaplamada **kuralımız:** "İlk hareket = giriş zamanı, son hareket = çıkış zamanı, aradaki fark = toplam süre". Kameranın "giriş/çıkış" tipini umursamıyoruz, çünkü kameralar bazen kafayı karıştırıyor (5 kere "giriş" okuyabilir). İlk-son okuma arasındaki süre ne ise odur.
+Hesaplamada **kuralımız:** "İlk hareket = giriş zamanı, son hareket = çıkış zamanı, aradaki fark = toplam süre". Kameranın "giriş/çıkış" tipini umursamıyoruz, çünkü kameralar bazen kafayı karıştırıyor (5 kere "giriş" okuyabilir). İlk-son okuma arasındaki süre ne ise odur. Bu yüzden BKDS özetindeki `first_entry`/`last_exit` tek başına kullanılmaz: onlar yalnız "giriş"/"çıkış" yönlü okumaları sayar, ilk okuma "çıkış" yazılmışsa süre kısa kalır.
 
 ---
 

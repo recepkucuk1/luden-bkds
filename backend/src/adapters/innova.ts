@@ -270,6 +270,29 @@ export class InnovaBryAdapter {
   }
 
   /**
+   * Tek bireyin iki TR günü arasındaki (ikisi de dâhil) TÜM okumaları.
+   * Aylık hesaplar gün gün sormasın diye: kişi başına tek sorgu yeter.
+   */
+  async getIndividualActivitiesBetween(
+    individualUuid: string,
+    fromDate: string,
+    toDate: string,
+  ): Promise<InnovaActivity[]> {
+    const { results } = await this.collectPages(
+      (page) =>
+        this.get<InnovaPaginated<InnovaActivity>>('/api/activities/individual-activity/', {
+          individual: individualUuid,
+          page,
+          page_size: PAGE_SIZE,
+          start_time: computeDateUtcRange(fromDate).startTime,
+          end_time: computeDateUtcRange(toDate).endTime,
+        }),
+      (a) => a.uuid,
+    );
+    return results;
+  }
+
+  /**
    * Bireyin meta bilgisi (isim, doğum tarihi, vb).
    * Ad bilgisini cache'lemek için ihtiyacımız var.
    */

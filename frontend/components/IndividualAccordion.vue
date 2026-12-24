@@ -3,7 +3,8 @@ import { lessonsFromMinutes, formatDuration } from '~/composables/useLessons';
 // NOT: Süre/ders hesabı hibrit yaklaşım:
 //   - Kişi ÇIKIŞ yapmışsa (lastExit var): lastActivity.activity_time
 //     (= son okuma = çıkış zamanı, dondurulmuş)
-//   - Kişi İÇERİDE (lastExit yok): now (sistem saati, canlı geri sayım)
+//   - Kişi İÇERİDE (bugün ve lastExit yok): now (sistem saati, canlı geri sayım)
+//   - Geçmiş günde tek okuma: süre 0 — "şu an" o güne ait değil
 // Bu sayede içerideki kişi için "1 derse 25 dk" gerçek zamanlı azalır.
 
 interface Activity {
@@ -23,6 +24,8 @@ interface Individual {
 
 interface Props {
   individual: Individual;
+  date: string; // kartın gösterdiği gün (YYYY-MM-DD, TR günü)
+  isToday: boolean;
   lastActivity: Activity;
   todayActivityCount: number;
   firstEntry: string | null;
@@ -43,16 +46,7 @@ const errorMsg = ref<string | null>(null);
 const now = useState<number>('app-now', () => Date.now());
 
 // Görüntülenen "toplam süre"
-// - Çıkış yapmışsa: lastActivity (donuk, gerçek çıkış zamanı)
-// - İçerideyse:     now (canlı tick, her dakika)
-const totalMinutes = computed(() => {
-  if (!props.firstEntry) return 0;
-  const startMs = new Date(props.firstEntry).getTime();
-  const endMs = props.lastExit
-    ? new Date(props.lastActivity.activity_time).getTime()
-    : now.value;
-  return Math.max(0, Math.floor((endMs - startMs) / 60000));
-});
+const totalMinutes = computed(() => stayMinutes(props, props.isToday ? now.value : null));
 
 // Personel için ders hesabı yapılmasın (sadece öğrenciler için)
 const isStudent = computed(() => props.individual.individual_type === 1);
@@ -60,7 +54,7 @@ const isStudent = computed(() => props.individual.individual_type === 1);
 // Ders saati hesabı — totalMinutes'a bağlı (yukarıdaki hibrit mantık)
 const lessonInfo = computed(() => {
   if (!isStudent.value || !props.firstEntry) return null;
-  return lessonsFromMinutes(totalMinutes.value, { isOngoing: !props.lastExit });
+  return lessonsFromMinutes(totalMinutes.value, { isOngoing: props.isToday && !props.lastExit });
 });
 
 const lessonBadgeClass = computed(() => {
@@ -77,7 +71,7 @@ const loadActivities = async () => {
   errorMsg.value = null;
   try {
     const data = await $fetch<{ activities: Activity[] }>(
-      `${backendUrl}/api/individuals/${props.individual.uuid}/activities`,
+      `${backendUrl}/api/individuals/${props.individual.uuid}/activities?date=${props.date}`,
       { headers: authHeaders() },
     );
     activities.value = [...data.activities].sort((a, b) =>
@@ -124,6 +118,7 @@ const proxyPhoto = photoUrl;
               <span class="text-gray-400 dark:text-gray-500">·</span>
               <span class="font-medium">{{ formatDuration(totalMinutes) }}</span>
             </template>
+            <span v-else-if="!isToday" class="ml-1">· tek okuma</span>
             <template v-else>
               <span class="text-brand dark:text-brand-400 font-medium ml-1">· içeride</span>
             </template>
@@ -185,7 +180,7 @@ const proxyPhoto = photoUrl;
           v-else-if="activities.length === 0"
           class="p-3 text-xs text-gray-500 dark:text-gray-400 text-center"
         >
-          Bugün başka hareket yok
+          Hareket kaydı yok
         </div>
 
         <!-- Aktivite listesi -->
