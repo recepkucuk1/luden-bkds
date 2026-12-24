@@ -17,7 +17,6 @@ interface Individual {
   individual_type: number;
   gender: 'Erkek' | 'Kadın';
   birth_date: string | null;
-  disability_code: string;
 }
 
 interface CatalogEntry {
@@ -321,7 +320,6 @@ async function downloadMonthlyCsv() {
             </p>
             <p class="text-[10px] text-gray-500 dark:text-gray-400">
               {{ entry.individual.individual_type === 1 ? 'Birey' : 'Personel' }}
-              <span v-if="entry.individual.disability_code" class="text-gray-400 dark:text-gray-500">· {{ entry.individual.disability_code }}</span>
             </p>
           </div>
           <span

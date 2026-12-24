@@ -5,7 +5,7 @@
 //
 // Mevcut basit yeşil/kırmızı nokta korunuyor; bu component üzerine popover ekliyor.
 
-const { wsConnected, snapshot, error, fetchSnapshot, connectWs } = useBkds();
+const { wsConnected, bryStatus, bryOutage, snapshot, error, fetchSnapshot, connectWs } = useBkds();
 const auth = useAuth();
 
 const open = ref(false);
@@ -26,9 +26,17 @@ onUnmounted(() => {
   document.removeEventListener('click', onClickOutside);
 });
 
+// Açık duran ekranda "az önce" donup kalmasın diye 5 sn'de bir ilerler
+const now = ref(Date.now());
+let tickTimer: ReturnType<typeof setInterval>;
+onMounted(() => {
+  tickTimer = setInterval(() => (now.value = Date.now()), 5000);
+});
+onUnmounted(() => clearInterval(tickTimer));
+
 const lastUpdateAgo = computed(() => {
   if (!snapshot.value?.generatedAt) return null;
-  const ms = Date.now() - new Date(snapshot.value.generatedAt).getTime();
+  const ms = now.value - new Date(snapshot.value.generatedAt).getTime();
   const s = Math.floor(ms / 1000);
   if (s < 5) return 'az önce';
   if (s < 60) return `${s} sn önce`;
@@ -38,32 +46,27 @@ const lastUpdateAgo = computed(() => {
   return `${h} sa önce`;
 });
 
-// Tik için canlı now
-const now = ref(Date.now());
-let tickTimer: ReturnType<typeof setInterval>;
-onMounted(() => {
-  tickTimer = setInterval(() => (now.value = Date.now()), 5000);
-});
-onUnmounted(() => clearInterval(tickTimer));
-// Eager re-eval — now.value değişince lastUpdateAgo da computed olduğu için yeniden hesaplanır
-watch(now, () => { /* trigger */ });
-
 const reconnect = () => {
   connectWs();
   fetchSnapshot();
   open.value = false;
 };
 
-const statusLabel = computed(() => {
-  if (error.value) return 'Bağlantı kesik';
-  if (wsConnected.value) return 'Canlı';
-  return 'Bekleniyor';
-});
+const state = computed(() =>
+  connectionState({
+    error: error.value,
+    wsConnected: wsConnected.value,
+    bryOnline: bryStatus.value.online,
+  }),
+);
+const statusLabel = computed(() => state.value.label);
+const statusTone = computed(() => state.value.tone);
 
-const statusTone = computed(() => {
-  if (error.value) return 'red';
-  if (wsConnected.value) return 'green';
-  return 'amber';
+const problem = computed(() => {
+  if (bryOutage.value) {
+    return outageMessage(bryStatus.value.lastSuccessAt, new Date(now.value));
+  }
+  return error.value;
 });
 </script>
 
@@ -108,7 +111,7 @@ const statusTone = computed(() => {
       <div
         v-if="open"
         ref="popoverRef"
-        class="absolute right-0 top-full mt-1.5 w-64 z-40 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-lg p-3"
+        class="absolute left-0 sm:left-auto sm:right-0 top-full mt-1.5 w-64 z-40 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-lg p-3"
         role="dialog"
       >
         <div class="flex items-center gap-2 mb-2">
@@ -128,8 +131,8 @@ const statusTone = computed(() => {
         </p>
 
         <!-- Hata varsa rehber -->
-        <div v-if="error" class="mb-3 p-2 rounded-lg bg-red-50 dark:bg-red-950/30 text-[11px] text-red-700 dark:text-red-300 leading-relaxed">
-          {{ error }}
+        <div v-if="problem" class="mb-3 p-2 rounded-lg bg-red-50 dark:bg-red-950/30 text-[11px] text-red-700 dark:text-red-300 leading-relaxed">
+          {{ problem }}
         </div>
 
         <!-- Telefondan açıldıysa "aynı WiFi'de misin" rehberi -->

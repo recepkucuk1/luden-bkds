@@ -1,0 +1,86 @@
+import { test, type TestContext } from 'node:test';
+import assert from 'node:assert/strict';
+import { InnovaBryAdapter } from '../adapters/innova.js';
+import { CacheService } from './cache.js';
+import { PollingService, type BryStatus, type NewActivityEvent } from './polling.js';
+import { startFakeBkds } from '../test-support/fake-bkds.js';
+
+async function setup(t: TestContext, people: number, intervalMs = 20) {
+  const bkds = await startFakeBkds({ people });
+  const adapter = new InnovaBryAdapter({ baseUrl: bkds.url, username: 'u', password: 'p' });
+  // Mesai dışı aralığı da kısa: test gece de pazar günü de aynı sürede bitsin
+  const polling = new PollingService(adapter, new CacheService(adapter), intervalMs, intervalMs);
+  polling.on('error', () => {});
+  t.after(async () => {
+    polling.stop();
+    await bkds.close();
+  });
+  return { bkds, polling };
+}
+// events.once kullanılmıyor: 'error' olayı gelince başka olayı bekleyeni de reddeder
+const next = <T>(p: PollingService, event: string) =>
+  new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`${event} gelmedi`)), 5000);
+    p.once(event, (v: T) => {
+      clearTimeout(timer);
+      resolve(v);
+    });
+  });
+
+test('130 kişilik günde ilk gelenin çıkışı da bildirilir', async (t) => {
+  const { bkds, polling } = await setup(t, 130);
+  polling.start();
+  await next(polling, 'snapshotReady');
+  const firstArrival = bkds.individuals[0].uuid; // ilk sayfaya sığmayan kişi
+  const event = next<NewActivityEvent>(polling, 'newActivity');
+  bkds.addActivity(firstArrival, 'exit');
+  assert.equal((await event).activity.individual_uuid, firstArrival);
+});
+
+test('BKDS düşünce ve dönünce durum değişikliği bildirilir', async (t) => {
+  const { bkds, polling } = await setup(t, 3);
+  polling.start();
+  await next(polling, 'snapshotReady');
+  assert.equal(polling.getBryStatus().online, true);
+
+  const down = next<BryStatus>(polling, 'statusChange');
+  bkds.mode = 'down';
+  const offline = await down;
+  assert.equal(offline.online, false);
+  assert.ok(offline.lastSuccessAt, 'son başarılı okuma zamanı taşınmalı');
+
+  const up = next<BryStatus>(polling, 'statusChange');
+  bkds.mode = 'up';
+  assert.equal((await up).online, true);
+});
+
+test('tek seferlik hata kesinti sayılmaz', async (t) => {
+  const { bkds, polling } = await setup(t, 3);
+  polling.start();
+  await next(polling, 'snapshotReady');
+  const changes: BryStatus[] = [];
+  polling.on('statusChange', (s) => changes.push(s));
+
+  const failed = next(polling, 'error');
+  bkds.mode = 'down';
+  await failed;
+  bkds.mode = 'up';
+  const after = next(polling, 'newActivity');
+  bkds.addActivity(bkds.individuals[0].uuid, 'exit');
+  await after;
+  assert.deepEqual(changes, []);
+});
+
+test('kesintide retryNow uzun beklemeyi atlar', async (t) => {
+  // 400ms aralık → 2 hatadan sonra sıradaki deneme 1600ms sonra
+  const { bkds, polling } = await setup(t, 3, 400);
+  bkds.mode = 'down';
+  polling.start();
+  await next(polling, 'statusChange');
+  bkds.mode = 'up';
+  const up = next<BryStatus>(polling, 'statusChange');
+  const startedAt = Date.now();
+  polling.retryNow();
+  assert.equal((await up).online, true);
+  assert.ok(Date.now() - startedAt < 1000, 'bekleme atlanmadı');
+});

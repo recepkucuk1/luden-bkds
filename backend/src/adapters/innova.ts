@@ -34,11 +34,20 @@ interface TokenState {
 
 const ACCESS_LIFETIME_MS = 25 * 60 * 1000; // 25 dk
 
+// Bağlantıyı kabul edip cevap vermeyen sunucu Node'da 5 dk'ya kadar bekletir;
+// o süre boyunca kesinti fark edilmez. En yavaş uç ~2 sn, 30 sn bol pay.
+const REQUEST_TIMEOUT_MS = 30_000;
+const PAGE_SIZE = 200;
+
 export class InnovaBryAdapter {
   private tokens: TokenState | null = null;
   private loginPromise: Promise<void> | null = null;
 
-  constructor(private config: AdapterConfig) {}
+  private readonly requestTimeoutMs: number;
+
+  constructor(private config: AdapterConfig, opts?: { requestTimeoutMs?: number }) {
+    this.requestTimeoutMs = opts?.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
+  }
 
   /**
    * Config değişince yeni credentials ile çalış. Token'ı sıfırla.
@@ -118,6 +127,7 @@ export class InnovaBryAdapter {
         password: this.config.password,
         try_count: 0,
       }),
+      signal: AbortSignal.timeout(this.requestTimeoutMs),
     });
 
     if (!res.ok) {
@@ -152,6 +162,7 @@ export class InnovaBryAdapter {
           'Authorization': `Bearer ${token}`,
           'Accept': 'application/json',
         },
+        signal: AbortSignal.timeout(this.requestTimeoutMs),
       });
 
     let res = await doFetch(access);
@@ -170,7 +181,55 @@ export class InnovaBryAdapter {
     return (await res.json()) as T;
   }
 
+  /**
+   * Sayfalı bir ucun TÜM sayfalarını gezer.
+   *
+   * Sunucu istenen page_size'ı kısabildiği için "az geldi, bitti" denmez; `next`
+   * esas alınır (yalnız var/yok olarak — adresi sunucunun iç adresi olabilir).
+   * Sayfalar arasında yeni giriş olursa kayıtlar bir aşağı kayar ve aynı kişi iki
+   * sayfada çıkar → anahtarla tekilleştirilir. Yeni kayıt getirmeyen sayfada
+   * durulur ki `page`'i yok sayan bir sunucu sonsuz döngü yaratmasın.
+   */
+  private async collectPages<T>(
+    fetchPage: (page: number) => Promise<InnovaPaginated<T>>,
+    keyOf: (item: T) => string,
+  ): Promise<{ count: number; results: T[] }> {
+    const byKey = new Map<string, T>();
+    for (let page = 1; ; page++) {
+      const res = await fetchPage(page);
+      const before = byKey.size;
+      for (const item of res.results) {
+        if (!byKey.has(keyOf(item))) byKey.set(keyOf(item), item);
+      }
+      if (!res.next || byKey.size === before) {
+        return { count: res.count, results: [...byKey.values()] };
+      }
+    }
+  }
+
   // ─── Public API ─────────────────────────────────────────────
+
+  /**
+   * Bir günün özetinin tamamı — kaç kişi gelmişse hepsi.
+   * Ekran, rapor ve polling bunu kullanır; tek sayfa isteyen aşağıdaki metodu.
+   */
+  async getFullActivitySummary(
+    date?: string,
+  ): Promise<{ count: number; results: InnovaDailySummary[] }> {
+    return this.collectPages(
+      (page) => this.getTodayActivitySummary({ page, pageSize: PAGE_SIZE, date }),
+      (r) => r.individual_uuid,
+    );
+  }
+
+  /** Kuruma kayıtlı bireylerin tamamı. */
+  async listAllIndividuals(): Promise<InnovaIndividual[]> {
+    const { results } = await this.collectPages(
+      (page) => this.listIndividuals({ page, pageSize: PAGE_SIZE }),
+      (i) => i.uuid,
+    );
+    return results;
+  }
 
   /**
    * Belirli bir günün giriş-çıkış özeti (kim girdi, ilk giriş + son çıkış).

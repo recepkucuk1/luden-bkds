@@ -8,7 +8,7 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "smoke": "tsx src/smoke-test.ts",
-    "test": "tsx src/services/calendar.test.ts"
+    "test": "tsx --test src/*/*.test.ts"
   },
   "dependencies": {
     "fastify": "^5.0.0",

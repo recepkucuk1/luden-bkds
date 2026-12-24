@@ -122,10 +122,7 @@ export class PresenceService {
     const isToday = isTodayInTurkey(date);
 
     // 1. O günün toplam özeti
-    const summary = await this.adapter.getTodayActivitySummary({
-      pageSize: 100,
-      date: isToday ? undefined : date,
-    });
+    const summary = await this.adapter.getFullActivitySummary(isToday ? undefined : date);
     const uuids = summary.results.map((r) => r.individual_uuid);
 
     // 2. Tüm bireylerin meta bilgisini cache'ten/INNOVA'dan al (paralel)
@@ -252,10 +249,7 @@ export class PresenceService {
       : turkishToday();
     const isToday = isTodayInTurkey(date);
 
-    const summary = await this.adapter.getTodayActivitySummary({
-      pageSize: 100,
-      date: isToday ? undefined : date,
-    });
+    const summary = await this.adapter.getFullActivitySummary(isToday ? undefined : date);
     const uuids = summary.results.map((r) => r.individual_uuid);
     const individuals = await this.cache.getIndividuals(uuids);
 
@@ -344,14 +338,11 @@ export class PresenceService {
 
     // Paralelde: tüm bireyler + son N gün summary
     const [list, ...summaries] = await Promise.all([
-      this.adapter.listIndividuals({ pageSize: 200 }),
+      this.adapter.listAllIndividuals(),
       ...dates.map((date) =>
         this.adapter
-          .getTodayActivitySummary({
-            pageSize: 100,
-            date: isTodayInTurkey(date) ? undefined : date,
-          })
-          .catch(() => ({ count: 0, next: null, previous: null, results: [] as InnovaDailySummary[] })),
+          .getFullActivitySummary(isTodayInTurkey(date) ? undefined : date)
+          .catch(() => ({ count: 0, results: [] as InnovaDailySummary[] })),
       ),
     ]);
 
@@ -368,13 +359,13 @@ export class PresenceService {
       }
     }
 
-    const enriched = list.results.map((ind) => ({
+    const enriched = list.map((ind) => ({
       individual: ind,
       lastSeen: lastSeenMap.get(ind.uuid) ?? null,
     }));
 
     return {
-      totalCount: list.count,
+      totalCount: list.length,
       lookBackDays: days,
       individuals: enriched,
     };
@@ -420,11 +411,8 @@ export class PresenceService {
     const summaries = await Promise.all(
       dates.map((date) =>
         this.adapter
-          .getTodayActivitySummary({
-            pageSize: 200,
-            date: isTodayInTurkey(date) ? undefined : date,
-          })
-          .catch(() => ({ count: 0, next: null, previous: null, results: [] as InnovaDailySummary[] })),
+          .getFullActivitySummary(isTodayInTurkey(date) ? undefined : date)
+          .catch(() => ({ count: 0, results: [] as InnovaDailySummary[] })),
       ),
     );
 
@@ -533,10 +521,7 @@ export class PresenceService {
     const summaries = await Promise.all(
       dates.map((date) =>
         this.adapter
-          .getTodayActivitySummary({
-            pageSize: 200,
-            date: isTodayInTurkey(date) ? undefined : date,
-          })
+          .getFullActivitySummary(isTodayInTurkey(date) ? undefined : date)
           .then((r) => r.results)
           .catch(() => [] as InnovaDailySummary[]),
       ),
@@ -641,10 +626,7 @@ export class PresenceService {
       dates.map(async (date) => {
         try {
           const isToday = isTodayInTurkey(date);
-          const summary = await this.adapter.getTodayActivitySummary({
-            pageSize: 100,
-            date: isToday ? undefined : date,
-          });
+          const summary = await this.adapter.getFullActivitySummary(isToday ? undefined : date);
           return { date, results: summary.results };
         } catch {
           return { date, results: [] as InnovaDailySummaryShort[] };

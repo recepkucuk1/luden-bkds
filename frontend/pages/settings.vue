@@ -1,5 +1,7 @@
 <script setup lang="ts">
-const { backendUrl, wsConnected } = useBkds();
+const { backendUrl, wsConnected, bryStatus } = useBkds();
+// "BRY Bağlantısı" başlığı altında gösterilir: yalnız bilgisayara değil BRY'ye de bağlı olmalı
+const liveConnected = computed(() => wsConnected.value && bryStatus.value.online);
 const auth = useAuth();
 const updater = useUpdater();
 const autostart = useAutostart();
@@ -483,12 +485,12 @@ const notInSecureContext = computed(() => {
           <span
             class="text-xs px-2 py-0.5 rounded-full"
             :class="
-              wsConnected
+              liveConnected
                 ? 'bg-green-100 dark:bg-green-900/50 text-green-800 dark:text-green-200'
                 : 'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300'
             "
           >
-            {{ wsConnected ? 'Bağlı' : 'Bağlı değil' }}
+            {{ liveConnected ? 'Bağlı' : 'Bağlı değil' }}
           </span>
         </div>
         <div class="flex items-center justify-between text-sm">
