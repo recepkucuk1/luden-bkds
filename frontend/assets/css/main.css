@@ -1,51 +1,219 @@
+/* Hanken Grotesk (SIL OFL 1.1, lisans: assets/fonts). Dosya projede: internetsiz de açılır. */
+@font-face {
+  font-family: 'Hanken Grotesk';
+  src: url('../fonts/hanken-grotesk-latin-ext-wght-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308,
+    U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113,
+    U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Hanken Grotesk';
+  src: url('../fonts/hanken-grotesk-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F,
+    U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* Mobil iOS'ta tap highlight'ı kapat */
-* {
-  -webkit-tap-highlight-color: transparent;
-}
+@layer base {
+  :root {
+    color-scheme: light;
+    --c-canvas: 255 255 255;
+    --c-surface: 241 245 242;
+    --c-surface2: 226 234 229;
+    --c-ink: 18 33 27;
+    --c-muted: 82 99 91;
+    --c-line: 225 232 227;
+    --c-brand: 15 110 86;
+    --c-brand-on: 255 255 255;
+    --c-brand-soft: 217 239 230;
+    --c-brand-ink: 11 90 70;
+    --c-brand-deep: 15 110 86;
+    --c-warn: 175 56 8;
+    --c-warn-soft: 255 239 221;
+    --c-danger: 179 38 30;
+    --c-danger-soft: 253 233 231;
+    --c-rest: 160 183 172;
+    --c-lesson-0: 201 211 205;
+    --c-lesson-1: 143 208 182;
+    --c-lesson-2: 47 156 121;
+    --c-lesson-3: 11 90 70;
+    --c-staff: 201 209 220;
+    --c-now: 217 45 32;
+    --c-heat-1: 217 239 230;
+    --c-heat-2: 159 215 193;
+    --c-heat-3: 24 124 94;
+    --c-heat-4: 11 80 62;
+    --c-heat-on-low: 18 33 27;
+    --c-heat-on-high: 255 255 255;
+  }
 
-/* Light mode (default) */
-html, body {
-  background: #ffffff;
-  color: #111827;
-}
+  /* html.dark: useTheme composable + nuxt.config'deki erken script yönetir */
+  html.dark {
+    color-scheme: dark;
+    --c-canvas: 18 26 23;
+    --c-surface: 27 38 34;
+    --c-surface2: 42 57 51;
+    --c-ink: 234 241 237;
+    --c-muted: 162 179 171;
+    --c-line: 37 50 45;
+    --c-brand: 63 182 140;
+    --c-brand-on: 11 21 17;
+    --c-brand-soft: 29 66 55;
+    --c-brand-ink: 127 220 184;
+    --c-brand-deep: 10 71 52;
+    --c-warn: 255 176 103;
+    --c-warn-soft: 67 41 15;
+    --c-danger: 255 180 171;
+    --c-danger-soft: 68 26 23;
+    --c-rest: 84 106 97;
+    --c-lesson-0: 70 83 77;
+    --c-lesson-1: 38 104 82;
+    --c-lesson-2: 50 163 127;
+    --c-lesson-3: 145 228 196;
+    --c-staff: 74 85 99;
+    --c-now: 255 122 107;
+    --c-heat-1: 29 66 55;
+    --c-heat-2: 36 96 77;
+    --c-heat-3: 63 182 140;
+    --c-heat-4: 145 228 196;
+    --c-heat-on-low: 234 241 237;
+    --c-heat-on-high: 11 21 17;
+  }
 
-/* Dark mode — html.dark class'ı set'lendiğinde aktif.
-   useTheme composable + inline early-execution script tarafından yönetilir. */
-html.dark, html.dark body {
-  background: #0b1115;
-  color: #e7eaee;
-}
+  html, body {
+    @apply bg-canvas text-ink;
+    /* iOS Safari'de pull-to-refresh devre dışı — sayfa WS ile zaten canlı,
+       yanlışlıkla refresh kullanıcı bağlamını kaybeder. */
+    overscroll-behavior-y: contain;
+  }
+  body {
+    @apply text-base;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
 
-/* iOS safe-area: alt navigasyon çubuğu / Dynamic Island altında içerik kalmasın.
-   Sayfa container'ları zaten env(safe-area-inset-*) padding kullanabilir;
-   bu fallback gövdeye varsayılan koruma verir. */
-body {
-  padding-bottom: env(safe-area-inset-bottom);
-}
+  /* Mobil iOS'ta tap highlight'ı kapat */
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+  :focus-visible {
+    outline: 3px solid rgb(var(--c-brand));
+    outline-offset: 2px;
+  }
 
-/* iOS Safari'de pull-to-refresh devre dışı — sayfa WS ile zaten canlı,
-   yanlışlıkla refresh kullanıcı bağlamını kaybeder. */
-html, body {
-  overscroll-behavior-y: contain;
-}
+  /* Tüm tıklanabilir kontrollerde double-tap zoom gecikmesini kaldır. */
+  button, a, [role='button'], summary {
+    touch-action: manipulation;
+  }
 
-/* Tüm tıklanabilir kontrollerde double-tap zoom gecikmesini kaldır.
-   button + a + role=button kapsama alındı. */
-button, a, [role='button'], summary {
-  touch-action: manipulation;
-}
-
-/* iOS form inputlarında 16px altı font auto-zoom tetikler — minimum 16px. */
-input, select, textarea {
-  font-size: 16px;
-}
-@media (min-width: 768px) {
+  /* iOS form inputlarında 16px altı font auto-zoom tetikler. */
   input, select, textarea {
-    font-size: inherit;
+    font-size: 16px;
+  }
+  /* Aramadaki tarayıcı çarpısı: temizleme düğmesini SearchField çiziyor */
+  input[type='search']::-webkit-search-cancel-button {
+    display: none;
+  }
+}
+
+@layer components {
+  /* Sayfa kenar boşluğu */
+  .page-x {
+    @apply px-4 desk:px-6;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-ctl text-sm font-semibold
+      text-center transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .btn-primary {
+    @apply bg-brand text-brand-on hover:bg-brand/90 active:bg-brand/80;
+  }
+  .btn-quiet {
+    @apply bg-surface2 text-ink hover:bg-surface2/80 active:bg-surface2/60;
+  }
+  .btn-danger {
+    @apply bg-danger-soft text-danger hover:bg-danger-soft/80;
+  }
+  /* Renkli şeridin içindeki düğme: çerçevesi yazının renginde */
+  .btn-outline {
+    @apply border-[1.5px] border-current active:opacity-70;
+  }
+
+  .icon-btn {
+    @apply w-11 h-11 flex-none grid place-items-center rounded-ctl text-muted transition-colors duration-150
+      hover:bg-surface2 active:bg-surface2 disabled:opacity-35 disabled:hover:bg-transparent;
+  }
+
+  .field {
+    @apply block w-full min-h-[46px] px-3.5 rounded-ctl bg-surface text-ink text-base placeholder:text-muted
+      border border-transparent focus:border-brand focus:outline-none;
+  }
+  /* Safari saat alanını flex ile ortalar; display: block yazıyı yukarı kaydırır */
+  .field[type='time'] {
+    @apply inline-flex items-center;
+  }
+  /* Safari boş saati okunmayacak kadar soluk yazar */
+  .field.is-empty:not(:focus) {
+    -webkit-text-fill-color: theme('colors.muted');
+  }
+  /* Kartın içinde alan: zeminden ayrılsın */
+  .card .field {
+    @apply bg-canvas border-line focus:border-brand;
+  }
+
+  .card {
+    @apply bg-surface rounded-card p-4;
+  }
+  .section-title {
+    @apply text-lg font-bold;
+  }
+  .link {
+    @apply font-semibold text-brand-ink underline underline-offset-2;
+  }
+
+  /* Numaralı adım */
+  .step {
+    @apply flex-none w-7 h-7 rounded-full bg-brand text-brand-on text-sm font-bold grid place-items-center;
+  }
+
+  /* Ayar kartlarında "ad ... değer" satırı */
+  .kv {
+    @apply flex items-center justify-between gap-4 text-sm;
+  }
+  .kv > :last-child {
+    @apply text-right;
+  }
+
+  /* Telefona yazılacak adres ve 6 haneli kod */
+  .addr {
+    @apply min-w-0 px-3.5 py-2.5 rounded-ctl bg-canvas border border-line break-all select-all;
+  }
+  .pair-code {
+    @apply pl-[0.28em] py-4 rounded-ctl bg-canvas border border-line text-brand-ink text-center
+      text-[34px] leading-none font-bold tracking-[0.28em] select-all;
+  }
+
+  .chip {
+    @apply inline-flex items-center flex-none px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap;
+  }
+  .chip-brand { @apply bg-brand-soft text-brand-ink; }
+  .chip-warn { @apply bg-warn-soft text-warn; }
+  .chip-danger { @apply bg-danger-soft text-danger; }
+  .chip-neutral { @apply bg-surface2 text-muted; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
   }
 }
 

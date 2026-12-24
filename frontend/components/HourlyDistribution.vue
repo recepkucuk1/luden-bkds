@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Saatlik aktivite dağılımı — kompakt bar chart.
+ * Saatlik aktivite dağılımı.
  * Özel eğitim merkezlerinin tipik açık saatleri 08-19 arası, o aralığı
  * gösteririz. Dışındaki saatlerde aktivite olursa "Tümü" toggle ile
  * tüm 24 saati de açabiliriz (şimdilik sabit 08-19, ihtiyaç doğrularsa
@@ -48,41 +48,34 @@ function pad(n: number): string {
 </script>
 
 <template>
-  <div class="px-4 mt-3">
-    <div class="bg-white dark:bg-gray-800/60 border border-gray-100 dark:border-gray-700 rounded-xl p-3">
-      <div class="flex items-center justify-between mb-2">
-        <p class="text-[11px] uppercase tracking-wider text-gray-500 dark:text-gray-400 font-medium">
-          Saatlik yoğunluk
-        </p>
-        <p v-if="peakBar" class="text-[10px] text-gray-500 dark:text-gray-400">
-          En yoğun <span class="font-mono text-gray-700 dark:text-gray-200">{{ pad(peakBar.hour) }}:00</span>
-          · {{ peakBar.count }}
-        </p>
-        <p v-else class="text-[10px] text-gray-400 dark:text-gray-500">veri yok</p>
-      </div>
-      <div class="flex items-end justify-between gap-px h-10">
-        <div
-          v-for="b in bars"
-          :key="b.hour"
-          class="flex-1 flex items-end h-full"
-          :title="`${pad(b.hour)}:00 — ${b.count} hareket`"
-        >
+  <section class="card">
+    <div class="flex flex-wrap items-baseline justify-between gap-x-3 mb-4">
+      <h2 class="section-title">Saatlik yoğunluk</h2>
+      <p class="text-sm text-muted">
+        <template v-if="peakBar">En yoğun {{ pad(peakBar.hour) }}:00, {{ peakBar.count }} hareket</template>
+        <template v-else>veri yok</template>
+      </p>
+    </div>
+    <div class="flex gap-1 desk:gap-2">
+      <div
+        v-for="b in bars"
+        :key="b.hour"
+        class="flex-1 min-w-0 text-center text-xs text-muted"
+        :title="`${pad(b.hour)}:00, ${b.count} hareket`"
+      >
+        <div class="h-40 desk:h-56 flex flex-col justify-end">
+          <span v-if="b.count > 0" class="text-ink">{{ b.count }}</span>
           <div
-            class="w-full rounded-t-sm transition-colors"
-            :class="[
-              b.count > 0 ? 'bg-brand dark:bg-brand-400' : 'bg-gray-100 dark:bg-gray-700',
-              currentTrHour === b.hour ? 'ring-2 ring-brand/40 dark:ring-brand/60' : '',
-            ]"
-            :style="{ height: `${Math.max(4, (b.count / maxVal) * 100)}%` }"
+            class="rounded-t-md"
+            :class="b.count > 0 ? 'bg-brand' : 'bg-surface2'"
+            :style="{ height: `${Math.max(2, (b.count / maxVal) * 86)}%` }"
           />
         </div>
-      </div>
-      <div class="flex justify-between mt-1 text-[9px] text-gray-400 dark:text-gray-500 font-mono">
-        <span>{{ pad(FIRST_HOUR) }}</span>
-        <span>12</span>
-        <span>15</span>
-        <span>{{ pad(LAST_HOUR) }}</span>
+        <span
+          class="inline-block mt-1.5 px-1 rounded-md"
+          :class="currentTrHour === b.hour ? 'bg-now text-canvas font-bold' : ''"
+        >{{ pad(b.hour) }}</span>
       </div>
     </div>
-  </div>
+  </section>
 </template>

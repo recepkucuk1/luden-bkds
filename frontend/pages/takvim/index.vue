@@ -46,62 +46,54 @@ onMounted(load);
 </script>
 
 <template>
-  <div class="min-h-screen bg-white dark:bg-gray-900 pb-8">
-    <header class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700 pt-[env(safe-area-inset-top)]">
-      <div class="px-4 py-3 flex items-center gap-3">
-        <NuxtLink to="/" class="w-9 h-9 rounded-full flex items-center justify-center text-gray-600 dark:text-gray-300 active:bg-gray-100 dark:active:bg-gray-800" aria-label="Geri">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
-        </NuxtLink>
-        <div class="flex-1 min-w-0">
-          <p class="text-[10px] uppercase tracking-wider text-gray-500 dark:text-gray-400">BRY Takip</p>
-          <h1 class="text-base font-semibold text-gray-900 dark:text-gray-100">Seans Takvimi</h1>
-        </div>
-      </div>
-    </header>
+  <main>
+    <PageHeader title="Seans takvimi" subtitle="Bir güne dokunun, o günün çizelgesi açılsın" />
 
-    <div class="mt-4">
-      <MonthGrid :year="year" :month="month" :today="todayStr" @prev="go(-1)" @next="go(1)">
-        <template #cell="{ cell, isToday, isFuture, isWeekend }">
+    <div class="page-x">
+      <StatusStrip v-if="error" tone="danger" title="Takvim yüklenemedi" :detail="error" class="mb-4">
+        <template #actions>
+          <button type="button" class="btn btn-outline" @click="load">Tekrar dene</button>
+        </template>
+      </StatusStrip>
+
+      <MonthGrid
+        :year="year"
+        :month="month"
+        :today="todayStr"
+        :class="pending && !data ? 'animate-pulse' : ''"
+        @prev="go(-1)"
+        @next="go(1)"
+      >
+        <template #cell="{ cell, isToday, isFuture }">
           <component
             :is="isFuture ? 'div' : NuxtLink"
             :to="isFuture ? undefined : `/takvim/${cell.date}`"
-            class="aspect-square rounded-lg flex flex-col items-center justify-center select-none"
+            class="aspect-square desk:aspect-auto desk:h-[88px] rounded-xl flex flex-col items-center justify-center select-none"
             :class="[
               isFuture
-                ? 'bg-transparent text-gray-300 dark:text-gray-700'
+                ? 'text-muted opacity-50'
                 : heatClasses(heatLevel(dayMap.get(cell.date)?.students ?? 0, maxStudents)),
-              isToday ? 'ring-2 ring-brand ring-offset-1 dark:ring-offset-gray-900' : '',
-              isWeekend && !dayMap.get(cell.date)?.students ? 'opacity-60' : '',
+              isToday ? 'outline outline-[2.5px] outline-offset-2 outline-brand' : '',
             ]"
+            :aria-label="isFuture ? undefined : `${formatDayTr(cell.date)}, ${dayMap.get(cell.date)?.students ?? 0} öğrenci`"
           >
-            <span class="text-[10px] leading-none opacity-70">{{ cell.day }}</span>
-            <span v-if="!isFuture && dayMap.get(cell.date)?.students" class="text-sm font-semibold leading-tight mt-0.5">
+            <span class="text-xs leading-none">{{ cell.day }}</span>
+            <span v-if="!isFuture && dayMap.get(cell.date)?.students" class="text-lg desk:text-2xl font-bold leading-tight">
               {{ dayMap.get(cell.date).students }}
             </span>
           </component>
         </template>
       </MonthGrid>
-    </div>
 
-    <div class="px-4 mt-4 flex items-center gap-2 text-[11px] text-gray-400 dark:text-gray-500">
-      <span>az</span>
-      <span class="w-4 h-3 rounded-sm bg-brand-50" />
-      <span class="w-4 h-3 rounded-sm bg-brand-100" />
-      <span class="w-4 h-3 rounded-sm bg-brand-light" />
-      <span class="w-4 h-3 rounded-sm bg-brand" />
-      <span>çok</span>
-      <span class="ml-auto">öğrenci / gün</span>
-    </div>
-
-    <div v-if="pending && !data" class="px-4 mt-4">
-      <div class="grid grid-cols-7 gap-1">
-        <div v-for="i in 35" :key="i" class="aspect-square rounded-lg bg-gray-100 dark:bg-gray-800 animate-pulse" />
+      <div class="mt-4 flex items-center gap-1.5 text-sm text-muted" aria-hidden="true">
+        <span>az</span>
+        <span class="w-6 h-3.5 rounded bg-heat-1" />
+        <span class="w-6 h-3.5 rounded bg-heat-2" />
+        <span class="w-6 h-3.5 rounded bg-heat-3" />
+        <span class="w-6 h-3.5 rounded bg-heat-4" />
+        <span>çok</span>
+        <span class="ml-auto">günde öğrenci</span>
       </div>
     </div>
-    <div v-else-if="error" class="mx-4 mt-4 p-3 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 text-sm">
-      <p class="font-medium">Takvim yüklenemedi</p>
-      <p class="text-[11px] mt-0.5 opacity-80">{{ error }}</p>
-      <button class="underline mt-1" @click="load">Tekrar dene</button>
-    </div>
-  </div>
+  </main>
 </template>

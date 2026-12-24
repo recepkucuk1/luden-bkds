@@ -81,11 +81,11 @@ export function heatLevel(count: number, max: number): 0 | 1 | 2 | 3 | 4 {
 
 /** Statik Tailwind class string'leri (purge için literal olmalı). */
 const HEAT_CLASSES: Record<number, string> = {
-  0: 'bg-gray-50 dark:bg-gray-800/40 text-gray-400 dark:text-gray-600',
-  1: 'bg-brand-50 text-brand',
-  2: 'bg-brand-100 text-brand',
-  3: 'bg-brand-light text-white',
-  4: 'bg-brand text-white',
+  0: 'bg-surface text-muted',
+  1: 'bg-heat-1 text-heat-on-low',
+  2: 'bg-heat-2 text-heat-on-low',
+  3: 'bg-heat-3 text-heat-on-high',
+  4: 'bg-heat-4 text-heat-on-high',
 };
 export function heatClasses(level: number): string {
   return HEAT_CLASSES[level] ?? HEAT_CLASSES[0];
@@ -142,7 +142,7 @@ export function axisRange(sessions: Array<{ startMin: number; endMin: number }>)
   return { startHour, endHour };
 }
 
-/** C zaman çizelgesi seans bloğu. (Vue `<script setup>` export edemediği için tip burada.) */
+/** Gün çizelgesi satırı. (Vue `<script setup>` export edemediği için tip burada.) */
 export interface SessionInput {
   uuid: string;
   name: string;   // maskeli
@@ -150,5 +150,7 @@ export interface SessionInput {
   startMin: number;
   endMin: number;
   ongoing: boolean;
+  /** Geçmiş günde tek okuma: ne zaman çıktığı bilinmiyor. */
+  single: boolean;
   lessons: number;
 }

@@ -2,6 +2,7 @@
 definePageMeta({
   // Pair sayfası middleware'siz; her zaman erişilebilir.
   // Token yoksa zaten buraya yönlendiriliyoruz.
+  layout: false,
 });
 
 const { setToken } = useAuth();
@@ -54,55 +55,43 @@ const submit = async () => {
 </script>
 
 <template>
-  <div class="min-h-screen bg-white dark:bg-gray-900 flex flex-col">
-    <header class="bg-brand text-white px-4 py-5 pt-[max(env(safe-area-inset-top),1.25rem)]">
-      <p class="text-[10px] uppercase tracking-wider text-white/70">Cihaz Eşleştirme</p>
-      <h1 class="text-lg font-semibold">Kodu girin</h1>
-      <p class="text-sm text-white/85 mt-2 leading-relaxed">
-        Bilgisayardaki BRY Takip uygulamasının ayarlar ekranında gösterilen
-        6 haneli kodu girin. Bu telefon kuruma kayıtlı olur, bir daha sormayız.
+  <div class="min-h-screen">
+    <!-- iPhone'da saat ve pil beyaz yazılır; arkası koyu olmalı -->
+    <div class="h-[env(safe-area-inset-top)] bg-brand-deep" />
+    <main class="max-w-[420px] mx-auto px-5 pt-12 pb-10">
+      <img src="/icons/apple-touch-icon-180.png" alt="" width="64" height="64" class="w-16 h-16 rounded-card mb-6" />
+      <h1 class="text-3xl font-bold mb-2">Kodu girin</h1>
+      <p class="text-muted mb-7">
+        Bilgisayardaki BRY Takip uygulamasının ayarlar ekranında gösterilen 6 haneli kodu girin.
+        Bu telefon kuruma kayıtlı olur, bir daha sormayız.
       </p>
-    </header>
 
-    <main class="flex-1 px-4 py-6 space-y-4">
-      <input
-        :value="code"
-        @input="onInput"
-        type="tel"
-        inputmode="numeric"
-        pattern="[0-9]*"
-        autocomplete="off"
-        autocorrect="off"
-        autocapitalize="off"
-        maxlength="6"
-        placeholder="000000"
-        class="w-full text-center text-3xl font-mono font-semibold tracking-[0.5em]
-               px-3 py-4 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl
-               focus:outline-none focus:ring-2 focus:ring-brand/30 focus:bg-white dark:bg-gray-900"
-      />
+      <form class="space-y-3" @submit.prevent="submit">
+        <input
+          :value="code"
+          type="tel"
+          inputmode="numeric"
+          pattern="[0-9]*"
+          autocomplete="off"
+          autocorrect="off"
+          autocapitalize="off"
+          maxlength="6"
+          placeholder="000000"
+          aria-label="6 haneli kod"
+          class="field !h-[76px] !px-0 !pl-[0.3em] !text-[36px] text-center font-bold tracking-[0.3em] placeholder:opacity-40"
+          @input="onInput"
+        />
+        <StatusStrip v-if="errorMsg" tone="danger" :title="errorMsg" />
+        <button type="submit" class="btn btn-primary w-full !min-h-[52px] !text-base" :disabled="code.length !== 6 || status === 'submitting'">
+          {{ status === 'submitting' ? 'Doğrulanıyor...' : 'Eşleştir' }}
+        </button>
+      </form>
 
-      <div
-        v-if="errorMsg"
-        class="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-100 text-sm text-red-800 dark:text-red-200"
-      >
-        {{ errorMsg }}
-      </div>
-
-      <button
-        class="w-full px-4 py-3 bg-brand text-white text-sm font-medium rounded-xl
-               active:opacity-80 disabled:opacity-50"
-        :disabled="code.length !== 6 || status === 'submitting'"
-        @click="submit"
-      >
-        {{ status === 'submitting' ? 'Doğrulanıyor...' : 'Eşleştir' }}
-      </button>
-
-      <div class="pt-4 text-[11px] text-gray-500 dark:text-gray-400 dark:text-gray-500 leading-relaxed border-t border-gray-100 dark:border-gray-800 mt-6">
-        <p class="font-medium text-gray-700 dark:text-gray-200 mb-1">Kod nereden alınır?</p>
-        <p>
-          Bilgisayardaki BRY Takip uygulamasını açın → Ayarlar →
-          "Cihaz Eşleştirme" bölümünde 6 haneli kod görünür.
-          Kod 10 dakikada bir otomatik yenilenir.
+      <div class="card mt-8 text-sm">
+        <p class="font-semibold mb-1">Kod nereden alınır?</p>
+        <p class="text-muted">
+          Bilgisayardaki BRY Takip uygulamasını açın → Ayarlar → "Cihaz eşleştirme" bölümünde
+          6 haneli kod görünür. Kod 10 dakikada bir otomatik yenilenir.
         </p>
       </div>
     </main>
