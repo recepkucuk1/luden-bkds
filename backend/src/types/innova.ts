@@ -34,8 +34,8 @@ export interface InnovaActivity {
 export interface InnovaDailySummary {
   individual_uuid: string;
   has_manuel_match: boolean;
-  first_entry: string;
-  last_exit: string;
+  first_entry: string; // ilk "giriş" yönlü okuma — ilk okuma OLMAYABİLİR
+  last_exit: string;   // son "çıkış" yönlü okuma — son okuma OLMAYABİLİR
 }
 
 export interface InnovaPaginated<T> {
@@ -53,10 +53,8 @@ export interface PresenceItem {
   individual: InnovaIndividual;
   lastActivity: InnovaActivity;
   todayActivityCount: number;
-  // Bugünün ilk girişi ve son çıkışı (BRY summary'sinden birebir).
-  // "İçeride mi/dışarıda mı" hesabı bilinçli olarak yapılmıyor — kameralar
-  // bazen entry'i exit gibi okuyor; biz sadece ilk-son hareket aralığını gösteriyoruz.
-  // Ders sayısı UI'da firstEntry → now formülüyle hesaplanır (lastExit yok sayılır).
+  // Günün ilk ve son OKUMASI — kameranın yazdığı yöne (giriş/çıkış) bakılmaz,
+  // çünkü sık karıştırıyor. Tek okuma varsa lastExit null (kişi içeride sayılır).
   firstEntry: string | null;
   lastExit: string | null;
   // BRY summary'sinden — o gün manuel eşleştirme yapılmış mı?

@@ -42,6 +42,9 @@ const fakeAdapter = {
     const results = DAY_SUMMARIES[date ?? ''] ?? [];
     return { count: results.length, results };
   },
+  async getIndividualActivitiesBetween() {
+    return []; // okuma alınamadı → özetin saatleri kullanılır
+  },
 };
 
 const fakeCache = {

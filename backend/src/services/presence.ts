@@ -47,13 +47,18 @@ function trHour(iso: string): number {
 /**
  * Verilen tarih TR'de bugün mü?
  */
-function isTodayInTurkey(date: string): boolean {
+export function isTodayInTurkey(date: string): boolean {
   const trToday = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' });
   return date === trToday;
 }
 
+/** ISO zaman → TR günü (YYYY-MM-DD). */
+function turkishDay(iso: string): string {
+  return new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' });
+}
+
 function turkishToday(): string {
-  return new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' });
+  return turkishDay(new Date().toISOString());
 }
 
 /**
@@ -64,6 +69,8 @@ function shiftDateStr(date: string, deltaDays: number): string {
   d.setDate(d.getDate() + deltaDays);
   return d.toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' });
 }
+
+const byTime = (a: string, b: string) => Date.parse(a) - Date.parse(b);
 
 export interface WeekStats {
   startDate: string;
@@ -146,7 +153,6 @@ export class PresenceService {
     // 4. Presence hesabı: her birey için son aktivite entry mi exit mi?
     const presence: PresenceItem[] = [];
 
-    // Summary'den first_entry/last_exit'i UUID'ye göre indeksleyelim (BRY zaten veriyor)
     const summaryByUuid = new Map(summary.results.map((r) => [r.individual_uuid, r]));
 
     for (const uuid of uuids) {
@@ -160,19 +166,18 @@ export class PresenceService {
       );
       const last = sorted[0];
 
-      // İlk hareket (zaman olarak en eski) → "ilk giriş"
-      // Son hareket (zaman olarak en yeni) → "son çıkış"
-      // BRY summary'si first_entry/last_exit veriyor — onları kullan.
+      // İlk okuma → "ilk giriş", son okuma → "son çıkış"; okumanın yönüne bakılmaz.
+      // BKDS özetinin first_entry'si yalnız "giriş", last_exit'i yalnız "çıkış"
+      // yönlü okumaları sayar. Kamera yönü karıştırınca (ilk okuma "çıkış") oradan
+      // hesaplanan süre kısa kalır, ders eksik çıkar → okumaların kendisi esas.
+      // Özet yalnız listede olmayan daha eski bir okuma varsa diye katılıyor.
       //
-      // ÖNEMLİ: BRY summary'sinin last_exit alanı çıkış kaydı OLMASA bile son
-      // hareketin zamanını döndürüyor (semantik bug). Tek aktivite ya da
-      // first_entry == last_exit ise gerçek bir çıkış henüz olmamıştır,
-      // kişi hâlâ içeride sayılır — null bırak ki UI "13:52 → 13:52 · 0dk"
-      // gibi sahte aralık göstermesin.
+      // Tek okuma varsa çıkış henüz olmamıştır: lastExit null → UI "içeride" der.
       const sum = summaryByUuid.get(uuid);
-      const firstEntry = sum?.first_entry ?? sorted[sorted.length - 1].activity_time;
-      const rawLastExit = sum?.last_exit ?? last.activity_time;
-      const lastExit = acts.length > 1 && rawLastExit !== firstEntry ? rawLastExit : null;
+      const firstEntry = [sum?.first_entry, sorted[sorted.length - 1].activity_time]
+        .filter((t): t is string => !!t)
+        .sort(byTime)[0];
+      const lastExit = last.activity_time !== firstEntry ? last.activity_time : null;
 
       presence.push({
         individual: ind,
@@ -378,9 +383,7 @@ export class PresenceService {
    *           süre (dk), ders sayısı (sadece bireyler), manuel eşleşme.
    *
    * Excel'de filtrelenebilir; MEB raporu hazırlığı için ham veri.
-   * Maliyet: ay içindeki gün sayısı × 1 summary çağrısı (max 31, paralel).
-   * Veriyi BRY summary'sinin first_entry/last_exit'inden alır — activity-level
-   * detay için per-day per-individual fetch gerekir (şu an ihtiyaç yok).
+   * Maliyet için bkz. fetchDays.
    */
   async getMonthlyReport(month: string /* YYYY-MM */): Promise<Array<{
     date: string;
@@ -408,18 +411,12 @@ export class PresenceService {
       dates.push(dateStr);
     }
 
-    const summaries = await Promise.all(
-      dates.map((date) =>
-        this.adapter
-          .getFullActivitySummary(isTodayInTurkey(date) ? undefined : date)
-          .catch(() => ({ count: 0, results: [] as InnovaDailySummary[] })),
-      ),
-    );
+    const perDay = await this.fetchDays(dates);
 
     // Tüm benzersiz UUID'leri topla → meta bilgi paralel fetch (cache'li)
     const allUuids = new Set<string>();
-    for (const s of summaries) {
-      for (const r of s.results) allUuids.add(r.individual_uuid);
+    for (const list of perDay.values()) {
+      for (const r of list) allUuids.add(r.individual_uuid);
     }
     const individuals = await this.cache.getIndividuals([...allUuids]);
 
@@ -437,10 +434,8 @@ export class PresenceService {
       hasManualMatch: boolean;
     }> = [];
 
-    for (let i = 0; i < dates.length; i++) {
-      const date = dates[i];
-      const s = summaries[i];
-      for (const r of s.results) {
+    for (const [date, list] of perDay) {
+      for (const r of list) {
         const ind = individuals.get(r.individual_uuid);
         if (!ind) continue;
 
@@ -489,6 +484,52 @@ export class PresenceService {
   }
 
   /**
+   * Ardışık günlerin özetleri; first_entry/last_exit o günün İLK ve SON OKUMASI
+   * olarak düzeltilmiş hâlde (BKDS yöne göre seçiyor, bkz. getSnapshot).
+   *
+   * Maliyet: gün başına bir özet + kişi başına bir okuma sorgusu.
+   * Bir kişinin okumaları alınamazsa BKDS'nin kendi saatleri kalır.
+   */
+  private async fetchDays(dates: string[]): Promise<Map<string, InnovaDailySummary[]>> {
+    const summaries = await Promise.all(
+      dates.map((date) =>
+        this.adapter
+          .getFullActivitySummary(isTodayInTurkey(date) ? undefined : date)
+          .then((r) => r.results)
+          .catch(() => [] as InnovaDailySummary[]),
+      ),
+    );
+
+    const uuids = new Set(summaries.flat().map((r) => r.individual_uuid));
+    const timesByDay = new Map<string, string[]>(); // "uuid:gün" → okuma saatleri
+    await Promise.all(
+      [...uuids].map(async (uuid) => {
+        const acts = await this.adapter
+          .getIndividualActivitiesBetween(uuid, dates[0], dates[dates.length - 1])
+          .catch(() => [] as InnovaActivity[]);
+        for (const { activity_time } of acts) {
+          const key = `${uuid}:${turkishDay(activity_time)}`;
+          timesByDay.set(key, [...(timesByDay.get(key) ?? []), activity_time]);
+        }
+      }),
+    );
+
+    return new Map(
+      dates.map((date, i) => [
+        date,
+        summaries[i].map((r) => {
+          const times = [
+            r.first_entry,
+            r.last_exit,
+            ...(timesByDay.get(`${r.individual_uuid}:${date}`) ?? []),
+          ].filter(Boolean).sort(byTime);
+          return { ...r, first_entry: times[0], last_exit: times[times.length - 1] };
+        }),
+      ]),
+    );
+  }
+
+  /**
    * Ay-bazlı gün-özeti cache'i. Geçmiş ay → süresiz (veri değişmez);
    * geçerli ay → 60 sn TTL (bugün canlı değişir).
    */
@@ -518,17 +559,7 @@ export class PresenceService {
       dates.push(dateStr);
     }
 
-    const summaries = await Promise.all(
-      dates.map((date) =>
-        this.adapter
-          .getFullActivitySummary(isTodayInTurkey(date) ? undefined : date)
-          .then((r) => r.results)
-          .catch(() => [] as InnovaDailySummary[]),
-      ),
-    );
-
-    const perDay = new Map<string, InnovaDailySummary[]>();
-    dates.forEach((date, i) => perDay.set(date, summaries[i]));
+    const perDay = await this.fetchDays(dates);
     this.monthSummariesCache.set(month, { fetchedAt: Date.now(), perDay });
     return perDay;
   }

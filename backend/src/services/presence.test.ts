@@ -45,3 +45,51 @@ test('130 kişilik günde hiçbir ekran kimseyi düşürmez', async (t) => {
     assert.equal((await fresh.getManualMatches()).matches.length, 1);
   });
 });
+
+// Kamera yönü sık karıştırır: ilk okuma "çıkış", son okuma "giriş" yazılabilir.
+// Kural (PROJECT_CONTEXT): yöne bakılmaz, ilk okuma → son okuma.
+test('süre ve ders, okumanın yönüne bakılmadan ilk ve son okumadan hesaplanır', async (t) => {
+  const { bkds, presence } = await setup(0);
+  t.after(() => bkds.close());
+  const day = new Date(Date.now() - 24 * 3600 * 1000)
+    .toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' });
+  const at = (hms: string) => `${day}T${hms}+03:00`;
+  const person = (...reads: Array<['entry' | 'exit', string]>) => {
+    const { uuid } = bkds.addPerson();
+    for (const [type, hms] of reads) bkds.addActivity(uuid, type, at(hms));
+    return uuid;
+  };
+
+  const misread = person(
+    ['exit', '10:59:28'], ['entry', '11:42:16'], ['exit', '11:51:52'],
+    ['exit', '12:36:20'], ['entry', '12:36:30'],
+  );
+  const single = person(['exit', '09:00:00']);
+
+  await t.test('kart: 10:59 → 12:36, tek okumada son saat boş', async () => {
+    const { presence: list } = await presence.getSnapshot({ date: day });
+    const card = (uuid: string) => {
+      const p = list.find((x) => x.individual.uuid === uuid)!;
+      return [p.firstEntry, p.lastExit];
+    };
+    assert.deepEqual(card(misread), [at('10:59:28'), at('12:36:30')]);
+    assert.deepEqual(card(single), [at('09:00:00'), null]);
+  });
+  await t.test('kişinin ay görünümü', async () => {
+    const { days } = await presence.getIndividualMonth(misread, day.slice(0, 7));
+    assert.deepEqual(days, [{
+      date: day, lessons: 2, durationMinutes: 97,
+      firstEntry: at('10:59:28'), lastExit: at('12:36:30'),
+    }]);
+  });
+  await t.test('takvim', async () => {
+    const { days } = await presence.getCalendarMonth(day.slice(0, 7));
+    assert.equal(days.find((d) => d.date === day)!.lessons, 2);
+  });
+  await t.test('aylık rapor', async () => {
+    const rows = await presence.getMonthlyReport(day.slice(0, 7));
+    const row = rows.find((r) => r.uuid === misread)!;
+    assert.deepEqual([row.durationMinutes, row.lessons], [97, 2]);
+    assert.equal(rows.find((r) => r.uuid === single)!.lastExit, null);
+  });
+});

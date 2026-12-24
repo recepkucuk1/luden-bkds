@@ -125,3 +125,40 @@ test('elle yenileme başarılı olunca kesinti uyarısı beklemeden kalkar', asy
   while (!polling.getBryStatus().online && Date.now() < deadline) await new Promise((r) => setTimeout(r, 5));
   assert.equal(polling.getBryStatus().online, true);
 });
+
+test('kişinin hareketleri istenen günden gelir', async (t) => {
+  const { app, bkds } = await setup(t);
+  const day = (offset: number) =>
+    new Date(Date.now() - offset * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' });
+  const [today, yesterday] = [day(0), day(1)];
+  const { uuid } = bkds.addPerson();
+  bkds.addActivity(uuid, 'exit', `${yesterday}T10:59:28+03:00`);
+  bkds.addActivity(uuid, 'entry', `${yesterday}T12:36:30+03:00`);
+  bkds.addActivity(uuid, 'entry', `${today}T00:00:01+03:00`);
+
+  const times = async (query: string) => {
+    const res = await app.inject(`/api/individuals/${uuid}/activities${query}`);
+    return res.json().activities.map((a: any) => a.activity_time);
+  };
+  assert.deepEqual((await times(`?date=${yesterday}`)).sort(), [
+    `${yesterday}T10:59:28+03:00`,
+    `${yesterday}T12:36:30+03:00`,
+  ]);
+  assert.deepEqual(await times(''), [`${today}T00:00:01+03:00`]);
+  assert.deepEqual(await times(`?date=${today}`), [`${today}T00:00:01+03:00`]);
+
+  const bad = await app.inject(`/api/individuals/${uuid}/activities?date=dun`);
+  assert.equal(bad.statusCode, 400);
+});
+
+test('geçmiş günde tek okuması olana günlük rapor ders yazmaz', async (t) => {
+  const { app, bkds } = await setup(t);
+  const yesterday = new Date(Date.now() - 86_400_000)
+    .toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' });
+  const { uuid } = bkds.addPerson();
+  bkds.addActivity(uuid, 'entry', `${yesterday}T09:00:00+03:00`);
+
+  const csv = (await app.inject(`/api/daily-report?date=${yesterday}`)).body;
+  const row = csv.split('\n').find((r) => r.includes(',09:00,'))!;
+  assert.deepEqual(row.split(',').slice(4, 8), ['09:00', '', '0', '0']); // giriş, çıkış, süre, ders
+});

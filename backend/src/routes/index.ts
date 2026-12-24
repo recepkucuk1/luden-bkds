@@ -21,7 +21,7 @@
  * Veri endpoint'leri (config + token gerekir):
  *   GET  /api/snapshot
  *   GET  /api/individuals/:uuid
- *   GET  /api/individuals/:uuid/activities
+ *   GET  /api/individuals/:uuid/activities   (?date=YYYY-MM-DD, yoksa bugün)
  *   GET  /api/photos/*
  *
  * WebSocket (token query param ile):
@@ -38,7 +38,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { InnovaBryAdapter } from '../adapters/innova.js';
 import type { CacheService } from '../services/cache.js';
-import type { PresenceService } from '../services/presence.js';
+import { isTodayInTurkey, type PresenceService } from '../services/presence.js';
 import { calculateLessons } from '../services/lessons.js';
 import type { PollingService, NewActivityEvent, BryStatus } from '../services/polling.js';
 import type { ConfigService } from '../services/config.js';
@@ -482,13 +482,12 @@ export async function registerRoutes(app: FastifyInstance, deps: RouteDeps): Pro
 
         // Süre ve ders sayısı hibrit:
         // - Çıkış yapmışsa: lastActivity (donuk, gerçek son okuma)
-        // - İçerideyse: bugünse Date.now(), geçmiş günse o günün 23:59:59'u
-        const nowMs = snapshot.isToday
-          ? Date.now()
-          : new Date(`${snapshot.date}T23:59:59+03:00`).getTime();
+        // - İçerideyse (bugün, tek okuma): Date.now()
+        // - Geçmiş günde tek okuma: süre 0 (aylık rapor ve takvim de böyle)
+        const nowMs = Date.now();
         const rows = snapshot.presence.map((p) => {
           const firstMs = p.firstEntry ? new Date(p.firstEntry).getTime() : null;
-          const endMs = p.lastExit
+          const endMs = p.lastExit || !snapshot.isToday
             ? new Date(p.lastActivity.activity_time).getTime()
             : nowMs;
           const duration = firstMs !== null
@@ -634,12 +633,18 @@ export async function registerRoutes(app: FastifyInstance, deps: RouteDeps): Pro
     }
   });
 
-  app.get<{ Params: { uuid: string } }>(
+  app.get<{ Params: { uuid: string }; Querystring: { date?: string } }>(
     '/api/individuals/:uuid/activities',
     async (req, reply) => {
       if (!requireConfig(reply)) return;
+      const date = req.query?.date;
+      if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        return reply.code(400).send({ error: 'date YYYY-MM-DD formatında olmalı' });
+      }
       try {
-        const activities = await cache.getActivities(req.params.uuid);
+        const activities = date && !isTodayInTurkey(date)
+          ? await cache.getActivitiesForDate(req.params.uuid, date)
+          : await cache.getActivities(req.params.uuid);
         const individual = await cache.getIndividual(req.params.uuid).catch(() => null);
         return { individual, activities };
       } catch (err) {
