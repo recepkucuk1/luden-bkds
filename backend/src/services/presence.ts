@@ -12,7 +12,7 @@
 
 import type { InnovaBryAdapter } from '../adapters/innova.js';
 import type { CacheService } from './cache.js';
-import { calculateLessons } from './lessons.js';
+import { lessonsFromMinutes } from './lessons.js';
 import type {
   InnovaIndividual,
   InnovaActivity,
@@ -71,6 +71,26 @@ function shiftDateStr(date: string, deltaDays: number): string {
 }
 
 const byTime = (a: string, b: string) => Date.parse(a) - Date.parse(b);
+
+/**
+ * Gün özetindeki kalış: ilk okuma → son okuma.
+ * Tek okuma varsa çıkış henüz olmamıştır (lastExit null). Bugünse kişi hâlâ
+ * içeridedir ve süre şu ana kadar işler (ana ekran ve günlük rapor gibi);
+ * geçmiş günde ne zaman çıktığı bilinmez, süre null kalır.
+ */
+function dayStay(r: InnovaDailySummary, date: string): {
+  firstEntry: string | null;
+  lastExit: string | null;
+  durationMinutes: number | null;
+} {
+  const firstEntry = r.first_entry || null;
+  const lastExit = r.last_exit && r.last_exit !== firstEntry ? r.last_exit : null;
+  const endMs = lastExit ? Date.parse(lastExit) : isTodayInTurkey(date) ? Date.now() : null;
+  const durationMinutes = firstEntry && endMs !== null
+    ? Math.max(0, Math.floor((endMs - Date.parse(firstEntry)) / 60000))
+    : null;
+  return { firstEntry, lastExit, durationMinutes };
+}
 
 export interface WeekStats {
   startDate: string;
@@ -439,25 +459,11 @@ export class PresenceService {
         const ind = individuals.get(r.individual_uuid);
         if (!ind) continue;
 
-        const firstEntry = r.first_entry || null;
-        // Sahte çıkış (presence.getSnapshot'taki ile aynı mantık): aynı zaman → null
-        let lastExit: string | null = r.last_exit || null;
-        if (lastExit && firstEntry && lastExit === firstEntry) {
-          lastExit = null;
-        }
-
-        const durationMinutes = firstEntry && lastExit
-          ? Math.max(0, Math.floor((new Date(lastExit).getTime() - new Date(firstEntry).getTime()) / 60000))
+        const { firstEntry, lastExit, durationMinutes } = dayStay(r, date);
+        // Ders sayısı sadece bireyler için anlamlı (personel için MEB ödenek yok)
+        const lessons = ind.individual_type === 1 && firstEntry
+          ? lessonsFromMinutes(durationMinutes ?? 0).lessons
           : null;
-
-        let lessons: number | null = null;
-        if (ind.individual_type === 1 && firstEntry) {
-          // Ders sayısı sadece bireyler için anlamlı (personel için MEB ödenek yok)
-          const reference = lastExit
-            ? new Date(lastExit).getTime()
-            : new Date(firstEntry).getTime();
-          lessons = calculateLessons(firstEntry, lastExit, reference).lessons;
-        }
 
         rows.push({
           date,
@@ -587,15 +593,10 @@ export class PresenceService {
       for (const r of list) {
         const ind = individuals.get(r.individual_uuid);
         if (!ind || ind.individual_type !== 1) continue; // yalnız öğrenci
-        const firstEntry = r.first_entry || null;
+        const { firstEntry, durationMinutes } = dayStay(r, date);
         if (!firstEntry) continue; // giriş zamanı yoksa gerçek devam sayılmaz
         students++;
-        let lastExit: string | null = r.last_exit || null;
-        if (lastExit && lastExit === firstEntry) lastExit = null;
-        const reference = lastExit
-          ? new Date(lastExit).getTime()
-          : new Date(firstEntry).getTime();
-        lessons += calculateLessons(firstEntry, lastExit, reference).lessons;
+        lessons += lessonsFromMinutes(durationMinutes ?? 0).lessons;
       }
       days.push({ date, students, lessons, isToday: date === today });
     }
@@ -618,23 +619,9 @@ export class PresenceService {
     for (const date of sortedDates) {
       const r = (perDay.get(date) ?? []).find((x) => x.individual_uuid === uuid);
       if (!r) continue; // o gün gelmedi
-      const firstEntry = r.first_entry || null;
+      const { firstEntry, lastExit, durationMinutes } = dayStay(r, date);
       if (!firstEntry) continue;
-      let lastExit: string | null = r.last_exit || null;
-      if (lastExit && lastExit === firstEntry) lastExit = null;
-
-      const durationMinutes = lastExit
-        ? Math.max(0, Math.floor((new Date(lastExit).getTime() - new Date(firstEntry).getTime()) / 60000))
-        : null;
-
-      let lessons = 0;
-      if (individualType === 1) {
-        const reference = lastExit
-          ? new Date(lastExit).getTime()
-          : new Date(firstEntry).getTime();
-        lessons = calculateLessons(firstEntry, lastExit, reference).lessons;
-      }
-
+      const lessons = individualType === 1 ? lessonsFromMinutes(durationMinutes ?? 0).lessons : 0;
       days.push({ date, lessons, firstEntry, lastExit, durationMinutes });
     }
 

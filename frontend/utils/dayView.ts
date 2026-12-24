@@ -3,6 +3,7 @@
  * Hesap kuralları burada değil: süre `stayMinutes`, ders `lessonsFromMinutes`.
  */
 import { LESSON_THRESHOLDS, lessonsFromMinutes } from '../composables/useLessons';
+import { isoToTrMinutes, type SessionInput } from './calendar';
 import { stayMinutes } from './stay';
 
 /** Ana ekrandaki liste sırası. */
@@ -92,4 +93,33 @@ export function daySummary(
     }
   }
   return { inside, lessons };
+}
+
+interface PresenceInput extends StayInput {
+  individual: { uuid: string; full_name: string; individual_type: number };
+}
+
+/**
+ * Gün çizelgesinin satırları. `now`: bugünse "şu an" (ms), geçmiş günde null.
+ * Dakikalar yalnız çizim ve saat yazısı içindir. Ders gerçek süreden sayılır:
+ * saniyesi atılmış iki saatin farkı 39 dk 20 sn'yi 40 dk gösterebilir.
+ */
+export function daySessions(presence: PresenceInput[], now: number | null): SessionInput[] {
+  return presence
+    .filter((p) => p.firstEntry)
+    .map((p) => {
+      const ongoing = !p.lastExit && now !== null;
+      const startMin = isoToTrMinutes(p.firstEntry!);
+      const endIso = ongoing ? new Date(now).toISOString() : p.lastActivity.activity_time;
+      return {
+        uuid: p.individual.uuid,
+        name: p.individual.full_name,
+        type: p.individual.individual_type,
+        startMin,
+        endMin: Math.max(startMin, isoToTrMinutes(endIso)),
+        ongoing,
+        single: !p.lastExit && now === null,
+        lessons: p.individual.individual_type === 1 ? lessonsFromMinutes(stayMinutes(p, now)).lessons : 0,
+      };
+    });
 }

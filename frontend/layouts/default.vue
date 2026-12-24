@@ -13,6 +13,8 @@ interface NavItem {
   match: RegExp;
 }
 
+useLiveData();
+
 const auth = useAuth();
 const router = useRouter();
 // Hedef sayfa verisini beklerken bile basılan sekme hemen seçili görünsün

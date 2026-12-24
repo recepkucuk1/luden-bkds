@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { addDays, axisTicks, daySummary, isSoon, lessonSpans, maskedParts, rulerFills } from './dayView';
+import { addDays, axisTicks, daySessions, daySummary, isSoon, lessonSpans, maskedParts, rulerFills } from './dayView';
 
 describe('rulerFills — 40/90/140 dk cetveli', () => {
   it('bölmeler sırayla dolar', () => {
@@ -84,5 +84,36 @@ describe('addDays', () => {
   it('ay ve yıl sınırını geçer', () => {
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
     expect(addDays('2026-03-01', -1)).toBe('2026-02-28');
+  });
+});
+
+describe('daySessions — takvim günü ana ekranla aynı sayıyı verir', () => {
+  const person = (first: string, last: string | null, type = 1) => ({
+    individual: { uuid: 'u1', full_name: 'ÖRN****KAN', individual_type: type },
+    firstEntry: `2026-12-23T${first}+03:00`,
+    lastExit: last && `2026-12-23T${last}+03:00`,
+    lastActivity: { activity_time: `2026-12-23T${last ?? first}+03:00` },
+  });
+  const at = (time: string) => Date.parse(`2026-12-23T${time}+03:00`);
+
+  it('39 dk 20 sn kalan 1 ders almaz (saat farkı 40 dk görünse de)', () => {
+    const p = person('09:00:50', '09:40:10');
+    expect(daySessions([p], null)[0].lessons).toBe(0);
+    expect(daySummary({ isToday: false, presence: [p] }, 0).lessons).toBe(0);
+  });
+  it('içerideki kişide de saniye sayılır', () => {
+    const p = person('09:00:50', null);
+    expect(daySessions([p], at('10:30:10'))[0]).toMatchObject({ lessons: 1, ongoing: true, single: false });
+  });
+  it('kısa kalışta gerçek çıkış saatini verir', () => {
+    expect(daySessions([person('09:00:00', '09:02:00')], null)[0]).toMatchObject({ startMin: 540, endMin: 542 });
+  });
+  it('geçmiş günde tek okuma: ders yok, bitişi başlangıcıyla aynı', () => {
+    expect(daySessions([person('09:00:00', null)], null)[0]).toMatchObject({
+      single: true, ongoing: false, lessons: 0, startMin: 540, endMin: 540,
+    });
+  });
+  it('personele ders hesaplanmaz', () => {
+    expect(daySessions([person('09:00:00', '16:00:00', 2)], null)[0].lessons).toBe(0);
   });
 });

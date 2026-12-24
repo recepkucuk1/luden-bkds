@@ -12,3 +12,11 @@ export function stayMinutes(
   const endMs = !p.lastExit && liveNow !== null ? liveNow : Date.parse(p.lastActivity.activity_time);
   return Math.max(0, Math.floor((endMs - Date.parse(p.firstEntry)) / 60000));
 }
+
+/**
+ * Bugünkü okumalara göre kişi içeride mi? Sunucunun ana ekran kuralıyla aynı:
+ * ilk okuma giriş, sonraki okuma çıkış; kameranın yazdığı yöne bakılmaz.
+ */
+export function isInside(readings: Array<{ activity_time: string }>): boolean {
+  return readings.length > 0 && readings.every((r) => r.activity_time === readings[0].activity_time);
+}

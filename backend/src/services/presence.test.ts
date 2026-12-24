@@ -93,3 +93,39 @@ test('süre ve ders, okumanın yönüne bakılmadan ilk ve son okumadan hesaplan
     assert.equal(rows.find((r) => r.uuid === single)!.lastExit, null);
   });
 });
+
+// Ana ekran bugün içeride olanın süresini canlı işletir; aylık ekranlar da aynı sayıyı göstermeli.
+test('bugün içeride olanın dersi aylık ekranlarda da şu ana kadar sayılır', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-23T15:00:00+03:00') });
+  const { bkds, presence } = await setup(0);
+  t.after(() => bkds.close());
+
+  const student = bkds.addPerson().uuid;
+  bkds.addActivity(student, 'entry', '2026-12-22T09:00:00+03:00'); // geçmiş gün, tek okuma
+  bkds.addActivity(student, 'entry', '2026-12-23T12:30:00+03:00'); // bugün, 150 dk'dır içeride
+  const staff = bkds.addPerson();
+  staff.individual_type = 2;
+  bkds.addActivity(staff.uuid, 'entry', '2026-12-23T08:30:00+03:00');
+
+  await t.test('kişinin ay görünümü', async () => {
+    const { days } = await presence.getIndividualMonth(student, '2026-12');
+    assert.deepEqual(days.map((d) => [d.date, d.lessons, d.durationMinutes, d.lastExit]), [
+      ['2026-12-22', 0, null, null],
+      ['2026-12-23', 3, 150, null],
+    ]);
+  });
+  await t.test('takvim', async () => {
+    const { days } = await presence.getCalendarMonth('2026-12');
+    assert.deepEqual(days.slice(-2).map((d) => [d.date, d.lessons]), [['2026-12-22', 0], ['2026-12-23', 3]]);
+  });
+  await t.test('aylık rapor', async () => {
+    const rows = await presence.getMonthlyReport('2026-12');
+    const row = (uuid: string, date: string) => {
+      const r = rows.find((x) => x.uuid === uuid && x.date === date)!;
+      return [r.durationMinutes, r.lessons, r.lastExit];
+    };
+    assert.deepEqual(row(student, '2026-12-23'), [150, 3, null]);
+    assert.deepEqual(row(student, '2026-12-22'), [null, 0, null]);
+    assert.deepEqual(row(staff.uuid, '2026-12-23'), [390, null, null]); // personele ders yok
+  });
+});

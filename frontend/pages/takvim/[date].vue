@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import { lessonsFromMinutes } from '~/composables/useLessons';
 import type { Snapshot } from '~/composables/useBkds';
-import type { SessionInput } from '~/utils/calendar';
 
 const route = useRoute();
 const { backendUrl, authHeaders } = useBkds();
@@ -12,6 +10,10 @@ const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Ista
 const isToday = computed(() => date.value === todayStr);
 
 const snap = ref<Snapshot | null>(null);
+// "Şu an": verinin geldiği an (geçmiş günde null). Ana ekranla ortak saat de
+// ilerletilir, iki ekran aynı ana göre saysın.
+const appNow = useState<number>('app-now', () => Date.now());
+const nowMs = ref<number | null>(null);
 const pending = ref(false);
 const error = ref<string | null>(null);
 
@@ -26,6 +28,7 @@ async function load() {
     snap.value = await $fetch<Snapshot>(`${backendUrl}/api/snapshot?date=${date.value}`, {
       headers: authHeaders(),
     });
+    if (isToday.value) nowMs.value = appNow.value = Date.now();
   } catch (e: any) {
     const status = e?.response?.status ?? e?.statusCode;
     error.value =
@@ -37,34 +40,7 @@ async function load() {
   }
 }
 
-const sessions = computed<SessionInput[]>(() => {
-  const list = snap.value?.presence ?? [];
-  return list
-    .filter((p) => p.firstEntry)
-    .map((p) => {
-      const ongoing = !p.lastExit && isToday.value;
-      const endIso = p.lastExit
-        ? p.lastActivity.activity_time
-        : isToday.value
-          ? new Date().toISOString()
-          : p.lastActivity.activity_time;
-      const startMin = isoToTrMinutes(p.firstEntry!);
-      const endMin = Math.max(startMin + 5, isoToTrMinutes(endIso));
-      const lessons = p.individual.individual_type === 1
-        ? lessonsFromMinutes(Math.max(0, endMin - startMin)).lessons
-        : 0;
-      return {
-        uuid: p.individual.uuid,
-        name: p.individual.full_name,
-        type: p.individual.individual_type,
-        startMin,
-        endMin,
-        ongoing,
-        single: !p.lastExit && !isToday.value,
-        lessons,
-      };
-    });
-});
+const sessions = computed(() => daySessions(snap.value?.presence ?? [], nowMs.value));
 
 const studentCount = computed(() => sessions.value.filter((s) => s.type === 1).length);
 const lessonTotal = computed(() => sessions.value.reduce((sum, s) => sum + s.lessons, 0));
@@ -93,9 +69,8 @@ const summary = computed(() => {
   return `${students}, ${staff}`;
 });
 
-// "Şu an" çizgisi, içeridekilerin süresiyle aynı ana ait: verinin geldiği an
 const nowMin = computed(() =>
-  snap.value && isToday.value ? isoToTrMinutes(new Date().toISOString()) : null,
+  nowMs.value === null ? null : isoToTrMinutes(new Date(nowMs.value).toISOString()),
 );
 
 onMounted(load);
