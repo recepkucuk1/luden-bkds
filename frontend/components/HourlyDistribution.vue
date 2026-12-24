@@ -9,7 +9,7 @@
  * Veriyi backend snapshot'tan alır (hourlyDistribution: number[24]).
  * Bugün için canlı, geçmiş gün için statik.
  */
-const { snapshot } = useBkds();
+const { snapshot, error } = useBkds();
 
 const FIRST_HOUR = 8;
 const LAST_HOUR = 19; // 19 dahil → 12 bar
@@ -53,7 +53,8 @@ function pad(n: number): string {
       <h2 class="section-title">Saatlik yoğunluk</h2>
       <p class="text-sm text-muted">
         <template v-if="peakBar">En yoğun {{ pad(peakBar.hour) }}:00, {{ peakBar.count }} hareket</template>
-        <template v-else>veri yok</template>
+        <template v-else-if="snapshot">veri yok</template>
+        <template v-else>{{ error ? 'veri alınamadı' : 'yükleniyor' }}</template>
       </p>
     </div>
     <div class="flex gap-1 desk:gap-2">

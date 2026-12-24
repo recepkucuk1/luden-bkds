@@ -40,11 +40,7 @@ const sortedActivities = computed(() => {
   );
 });
 
-// Son aktivite içeride mi gösteriyor?
-const isPresent = computed(() => {
-  const last = sortedActivities.value[0];
-  return last?.activity_type === 'entry';
-});
+const isPresent = computed(() => isInside(sortedActivities.value));
 </script>
 
 <template>

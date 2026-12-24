@@ -16,7 +16,11 @@ const props = defineProps<{
 const rows = computed(() =>
   [...props.sessions].sort((a, b) => a.startMin - b.startMin || a.endMin - b.endMin),
 );
-const range = computed(() => axisRange(props.sessions));
+// Çok kısa kalış da görünsün: çubuk en az 5 dakikalık yer kaplar (yazılan saat gerçek)
+const drawEnd = (s: SessionInput) => Math.max(s.endMin, s.startMin + 5);
+const range = computed(() =>
+  axisRange(props.sessions.map((s) => ({ startMin: s.startMin, endMin: drawEnd(s) }))),
+);
 const hourCount = computed(() => range.value.endHour - range.value.startHour);
 const pct = (min: number) => ((min - range.value.startHour * 60) / (hourCount.value * 60)) * 100;
 
@@ -45,8 +49,8 @@ const LEGEND = [
 ];
 
 function bars(s: SessionInput) {
-  if (s.type !== 1) return [{ start: s.startMin, end: s.endMin, color: 'bg-staff' }];
-  return lessonSpans(s.startMin, s.endMin).map((p) => ({ start: p.start, end: p.end, color: LEVELS[p.level] }));
+  if (s.type !== 1) return [{ start: s.startMin, end: drawEnd(s), color: 'bg-staff' }];
+  return lessonSpans(s.startMin, drawEnd(s)).map((p) => ({ start: p.start, end: p.end, color: LEVELS[p.level] }));
 }
 
 const hhmm = (min: number) =>

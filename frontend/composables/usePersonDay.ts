@@ -27,7 +27,7 @@ export interface PersonDayProps {
  */
 export const usePersonDay = (props: PersonDayProps) => {
   const { toTime } = useFormatters();
-  // index.vue her dakika ilerletiyor
+  // useLiveData her dakika ilerletiyor
   const now = useState<number>('app-now', () => Date.now());
 
   const isStudent = computed(() => props.person.individual.individual_type === 1);

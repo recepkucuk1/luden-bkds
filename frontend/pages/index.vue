@@ -2,7 +2,7 @@
 import { lessonsFromMinutes } from '~/composables/useLessons';
 import type { SortMode } from '~/utils/dayView';
 
-const { snapshot, loading, error, bryStatus, bryOutage, fetchSnapshot, connectWs, selectedDate, setDate } = useBkds();
+const { snapshot, loading, error, bryStatus, bryOutage, fetchSnapshot, selectedDate, setDate } = useBkds();
 
 // TR günü "bugün" string'i — date input max'ı + bugüne dönüş kontrolü için
 const todayStr = computed(() =>
@@ -73,19 +73,13 @@ const license = useLicense();
 const auth = useAuth();
 const individualFilter = useIndividualFilter();
 
-// Tüm akordeonların paylaştığı reactive "şu an" — her dakika tik atar
-// İçerideyken süre canlı sayar
+// Ortak "şu an" (useLiveData her dakika ilerletir): içerideyken süre canlı sayar
 const now = useState<number>('app-now', () => Date.now());
-let nowTimer: ReturnType<typeof setInterval>;
 let licenseTickTimer: ReturnType<typeof setInterval>;
 
 onMounted(() => {
-  fetchSnapshot();
-  connectWs();
-  // Her dakika "şu an"ı güncelle — ders saati hesabı canlı kalsın
-  nowTimer = setInterval(() => {
-    now.value = Date.now();
-  }, 60000);
+  // İlk veriyi useLiveData getirir; başka sayfadan dönünce liste tazelenir
+  if (snapshot.value || error.value) fetchSnapshot();
   // Tauri içindeyse 5 sn sonra güncelleme kontrolü (PWA'da no-op)
   autoCheckOnStartup(5000);
 
@@ -107,31 +101,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
-  if (nowTimer) clearInterval(nowTimer);
   if (licenseTickTimer) clearInterval(licenseTickTimer);
-});
-
-const onResume = () => {
-  // Sayfa görünür olduğunda her zaman snapshot'ı yenile + WS'yi yeniden bağla
-  fetchSnapshot();
-  connectWs();  // Bu zaten eski WS'yi kapatıp yenisini kuruyor
-};
-
-const onVisibility = () => {
-  if (document.visibilityState === 'visible') {
-    onResume();
-  }
-};
-
-onMounted(() => {
-  document.addEventListener('visibilitychange', onVisibility);
-  window.addEventListener('focus', onResume);
-  window.addEventListener('pageshow', onResume);  // iOS Safari için kritik
-});
-onUnmounted(() => {
-  document.removeEventListener('visibilitychange', onVisibility);
-  window.removeEventListener('focus', onResume);
-  window.removeEventListener('pageshow', onResume);
 });
 
 const presence = computed(() => snapshot.value?.presence ?? []);

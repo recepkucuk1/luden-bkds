@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stayMinutes } from './stay';
+import { isInside, stayMinutes } from './stay';
 
 const at = (hm: string) => `2026-12-23T${hm}:00+03:00`;
 const person = (first: string, last: string) => ({
@@ -17,5 +17,21 @@ describe('stayMinutes', () => {
   });
   it('geçmiş günde tek okuma süre saymaz', () => {
     expect(stayMinutes(person('17:30', '17:30'), null)).toBe(0);
+  });
+});
+
+describe('isInside — kişi sayfası ana ekranla aynı kuralı kullanır', () => {
+  const read = (activity_type: string, time: string) => ({ activity_type, activity_time: `2026-12-24T${time}+03:00` });
+
+  it('tek okuması olan içeridedir, okumanın yönü önemsiz', () => {
+    expect(isInside([read('entry', '09:00:00')])).toBe(true);
+    expect(isInside([read('exit', '09:00:00')])).toBe(true);
+  });
+  it('ikinci okuma çıkış sayılır, kamera "giriş" yazsa da', () => {
+    expect(isInside([read('entry', '09:00:00'), read('entry', '10:30:00')])).toBe(false);
+    expect(isInside([read('entry', '10:30:00'), read('exit', '09:00:00')])).toBe(false);
+  });
+  it('okuması olmayan içeride değildir', () => {
+    expect(isInside([])).toBe(false);
   });
 });
