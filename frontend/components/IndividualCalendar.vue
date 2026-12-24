@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * B — tek bireyin ay devam takvimi. Geldiği günler ders rozetiyle dolu,
+ * Tek bireyin ay devam takvimi. Geldiği günler ders rozetiyle dolu,
  * gelmediği (geçmiş hafta içi) günler kesik çizgili.
  */
 import type { IndividualMonthPayload, IndividualMonthDay } from '~/composables/useCalendar';
@@ -50,46 +50,45 @@ onMounted(load);
 </script>
 
 <template>
-  <section class="mt-5">
-    <div class="px-4 mb-2 flex items-center justify-between">
-      <h2 class="text-[11px] uppercase tracking-wider text-gray-500 dark:text-gray-400 font-medium">
-        Devam takvimi
-      </h2>
-      <span v-if="data" class="text-[11px] text-gray-400 dark:text-gray-500">
-        {{ attendedCount }} gün · {{ lessonTotal }} ders
-      </span>
+  <section>
+    <div class="flex items-baseline justify-between gap-3">
+      <h2 class="section-title">Devam takvimi</h2>
+      <span v-if="data" class="text-sm text-muted">{{ attendedCount }} gün<template v-if="data.individualType === 1">, {{ lessonTotal }} ders</template></span>
     </div>
 
-    <MonthGrid :year="year" :month="month" :today="todayStr" @prev="go(-1)" @next="go(1)">
+    <StatusStrip v-if="error" tone="danger" title="Devam takvimi yüklenemedi" :detail="error" class="my-3">
+      <template #actions>
+        <button type="button" class="btn btn-outline" @click="load">Tekrar dene</button>
+      </template>
+    </StatusStrip>
+
+    <MonthGrid
+      :year="year"
+      :month="month"
+      :today="todayStr"
+      :class="pending && !data ? 'animate-pulse' : ''"
+      @prev="go(-1)"
+      @next="go(1)"
+    >
       <template #cell="{ cell, isToday, isFuture, isWeekend }">
         <div
-          class="aspect-square rounded-lg flex flex-col items-center justify-center select-none"
+          class="aspect-square desk:aspect-auto desk:h-[68px] rounded-xl flex flex-col items-center justify-center select-none"
           :class="[
             dayMap.get(cell.date)
-              ? 'bg-brand-50 text-brand'
-              : isFuture
-                ? 'text-gray-300 dark:text-gray-700'
-                : isWeekend
-                  ? 'text-gray-300 dark:text-gray-600'
-                  : 'border border-dashed border-gray-200 dark:border-gray-700 text-gray-400 dark:text-gray-600',
-            isToday ? 'ring-2 ring-brand ring-offset-1 dark:ring-offset-gray-900' : '',
+              ? 'bg-brand-soft text-brand-ink'
+              : isFuture || isWeekend
+                ? 'text-muted opacity-60'
+                : 'border border-dashed border-rest text-muted',
+            isToday ? 'outline outline-[2.5px] outline-offset-2 outline-brand' : '',
           ]"
         >
-          <span class="text-[10px] leading-none opacity-70">{{ cell.day }}</span>
-          <span v-if="dayMap.get(cell.date)" class="text-[10px] font-semibold leading-tight mt-0.5">
-            {{ dayMap.get(cell.date).lessons }}d
+          <span class="text-xs leading-none">{{ cell.day }}</span>
+          <span v-if="dayMap.get(cell.date)" class="text-xs font-bold leading-tight mt-1">
+            {{ data?.individualType === 1 ? `${dayMap.get(cell.date).lessons} ders` : 'geldi' }}
           </span>
-          <span v-else-if="!isFuture && !isWeekend" class="text-[10px] leading-tight mt-0.5">—</span>
+          <span v-else-if="!isFuture && !isWeekend" class="text-xs leading-tight mt-1" title="Gelmedi">–</span>
         </div>
       </template>
     </MonthGrid>
-
-    <div v-if="pending && !data" class="px-4 mt-3 grid grid-cols-7 gap-1">
-      <div v-for="i in 35" :key="i" class="aspect-square rounded-lg bg-gray-100 dark:bg-gray-800 animate-pulse" />
-    </div>
-    <div v-else-if="error" class="mx-4 mt-3 p-3 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 text-sm">
-      {{ error }}
-      <button class="underline ml-2" @click="load">Tekrar dene</button>
-    </div>
   </section>
 </template>

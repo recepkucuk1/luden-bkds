@@ -17,7 +17,7 @@ export interface LessonResult {
   minutesToNextLesson: number | null;
 }
 
-const LESSON_THRESHOLDS = [40, 90, 140] as const;
+export const LESSON_THRESHOLDS = [40, 90, 140] as const;
 
 /**
  * Tercih edilen yeni API: backend `insideMinutes` (entry-exit çiftleri
@@ -67,15 +67,15 @@ export function calculateLessons(
 }
 
 /**
- * "9s 58dk" / "58dk" / "0dk" gibi kompakt format
+ * "9 sa 58 dk" / "58 dk" / "0 dk"
  */
 export function formatDuration(minutes: number): string {
-  if (minutes < 1) return '0dk';
+  if (minutes < 1) return '0 dk';
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
-  if (h === 0) return `${m}dk`;
-  if (m === 0) return `${h}s`;
-  return `${h}s ${m}dk`;
+  if (h === 0) return `${m} dk`;
+  if (m === 0) return `${h} sa`;
+  return `${h} sa ${m} dk`;
 }
 
 /**

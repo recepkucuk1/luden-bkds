@@ -3,7 +3,7 @@
  * Son 7 gün vs önceki 7 gün karşılaştırması.
  *
  * Backend her hafta için 7 günlük summary çekip union'la farklı birey sayısı
- * hesaplar. Frontend iki haftayı yan yana mini sparkline + sayı ile gösterir.
+ * hesaplar. İki hafta gün gün yan yana çizilir (ikisi de aynı haftanın günüyle başlar).
  *
  * Selected date'ten bağımsız — her zaman "şu an"ın son 7 günü baz alınır.
  */
@@ -21,7 +21,7 @@ interface ComparisonResponse {
   lastWeek: WeekStats;
 }
 
-const { data, pending } = await useFetch<ComparisonResponse>(
+const { data, pending } = useFetch<ComparisonResponse>(
   () => `${backendUrl}/api/weekly-comparison`,
   { headers: authHeaders() },
 );
@@ -31,11 +31,11 @@ const trend = computed(() => {
   const tw = data.value.thisWeek.totalIndividuals;
   const lw = data.value.lastWeek.totalIndividuals;
   if (lw === 0) {
-    return tw > 0 ? { sign: '+', pct: 100, dir: 'up' as const } : null;
+    return tw > 0 ? { pct: 100, dir: 'up' as const } : null;
   }
   const pct = Math.round(((tw - lw) / lw) * 100);
-  if (pct === 0) return { sign: '', pct: 0, dir: 'flat' as const };
-  return { sign: pct > 0 ? '+' : '', pct, dir: pct > 0 ? ('up' as const) : ('down' as const) };
+  if (pct === 0) return { pct: 0, dir: 'flat' as const };
+  return { pct, dir: pct > 0 ? ('up' as const) : ('down' as const) };
 });
 
 const maxDaily = computed(() => {
@@ -47,6 +47,15 @@ const maxDaily = computed(() => {
   return Math.max(...all.map((d) => d.count), 1);
 });
 
+const days = computed(() =>
+  (data.value?.thisWeek.dailyCounts ?? []).map((d, i) => ({
+    date: d.date,
+    label: dayLabel(d.date),
+    count: d.count,
+    before: data.value?.lastWeek.dailyCounts[i]?.count ?? 0,
+  })),
+);
+
 function dayLabel(date: string): string {
   return new Date(`${date}T12:00:00+03:00`).toLocaleDateString('tr-TR', {
     weekday: 'short',
@@ -56,64 +65,44 @@ function dayLabel(date: string): string {
 </script>
 
 <template>
-  <div class="px-4 mt-3">
-    <div class="bg-white dark:bg-gray-800/60 border border-gray-100 dark:border-gray-700 rounded-xl p-3">
-      <div class="flex items-center justify-between mb-2">
-        <p class="text-[11px] uppercase tracking-wider text-gray-500 dark:text-gray-400 font-medium">
-          Haftalık karşılaştırma
-        </p>
-        <p
-          v-if="trend"
-          class="text-[10px] font-semibold"
-          :class="{
-            'text-green-700 dark:text-green-400': trend.dir === 'up',
-            'text-red-700 dark:text-red-400': trend.dir === 'down',
-            'text-gray-500 dark:text-gray-400': trend.dir === 'flat',
-          }"
-        >
-          {{ trend.sign }}{{ trend.pct }}%
-        </p>
-      </div>
-
-      <div v-if="pending" class="h-14 bg-gray-100 dark:bg-gray-800 rounded animate-pulse" />
-      <div v-else-if="data" class="grid grid-cols-2 gap-3">
-        <div>
-          <p class="text-[10px] text-gray-500 dark:text-gray-400">Son 7 gün</p>
-          <div class="flex items-baseline gap-1 leading-none mt-0.5">
-            <p class="text-2xl font-semibold text-gray-900 dark:text-gray-100">
-              {{ data.thisWeek.totalIndividuals }}
-            </p>
-            <p class="text-[10px] text-gray-500 dark:text-gray-400">kişi</p>
-          </div>
-          <div class="flex items-end gap-px h-6 mt-2">
-            <div
-              v-for="d in data.thisWeek.dailyCounts"
-              :key="d.date"
-              class="flex-1 bg-brand dark:bg-brand-400 rounded-t-sm"
-              :style="{ height: `${Math.max(8, (d.count / maxDaily) * 100)}%` }"
-              :title="`${dayLabel(d.date)}: ${d.count}`"
-            />
-          </div>
-        </div>
-        <div>
-          <p class="text-[10px] text-gray-500 dark:text-gray-400">Önceki 7 gün</p>
-          <div class="flex items-baseline gap-1 leading-none mt-0.5">
-            <p class="text-2xl font-semibold text-gray-400 dark:text-gray-500">
-              {{ data.lastWeek.totalIndividuals }}
-            </p>
-            <p class="text-[10px] text-gray-500 dark:text-gray-400">kişi</p>
-          </div>
-          <div class="flex items-end gap-px h-6 mt-2">
-            <div
-              v-for="d in data.lastWeek.dailyCounts"
-              :key="d.date"
-              class="flex-1 bg-gray-300 dark:bg-gray-600 rounded-t-sm"
-              :style="{ height: `${Math.max(8, (d.count / maxDaily) * 100)}%` }"
-              :title="`${dayLabel(d.date)}: ${d.count}`"
-            />
-          </div>
-        </div>
-      </div>
+  <section class="card">
+    <div class="flex flex-wrap items-baseline justify-between gap-x-3 mb-4">
+      <h2 class="section-title">Haftalık karşılaştırma</h2>
+      <p
+        v-if="trend"
+        class="font-bold"
+        :class="{ 'text-brand-ink': trend.dir === 'up', 'text-warn': trend.dir === 'down', 'text-muted': trend.dir === 'flat' }"
+      >
+        {{ trend.dir === 'flat' ? 'değişmedi' : `%${Math.abs(trend.pct)} ${trend.dir === 'up' ? 'artış' : 'azalış'}` }}
+      </p>
     </div>
-  </div>
+
+    <div v-if="pending" class="h-52 rounded-ctl bg-surface2 animate-pulse" role="status" aria-label="Yükleniyor" />
+    <p v-else-if="!data" class="text-sm text-muted">Haftalık veri alınamadı.</p>
+    <template v-else>
+      <div class="flex gap-8 mb-5">
+        <p>
+          <b class="block text-3xl leading-none">{{ data.thisWeek.totalIndividuals }}</b>
+          <span class="flex items-center gap-1.5 mt-1 text-sm text-muted">
+            <span class="w-3 h-3 rounded-[3px] bg-brand" />Son 7 gün, kişi
+          </span>
+        </p>
+        <p>
+          <b class="block text-3xl leading-none text-muted">{{ data.lastWeek.totalIndividuals }}</b>
+          <span class="flex items-center gap-1.5 mt-1 text-sm text-muted">
+            <span class="w-3 h-3 rounded-[3px] bg-rest" />Önceki 7 gün, kişi
+          </span>
+        </p>
+      </div>
+      <div class="flex gap-2 desk:gap-4">
+        <div v-for="d in days" :key="d.date" class="flex-1 min-w-0 text-center text-xs text-muted">
+          <div class="h-32 desk:h-44 flex items-end justify-center gap-0.5" :title="`${d.label}: ${d.count} kişi, önceki hafta ${d.before}`">
+            <div class="flex-1 max-w-[28px] rounded-t-md bg-rest" :style="{ height: `${Math.max(2, (d.before / maxDaily) * 100)}%` }" />
+            <div class="flex-1 max-w-[28px] rounded-t-md bg-brand" :style="{ height: `${Math.max(2, (d.count / maxDaily) * 100)}%` }" />
+          </div>
+          <span class="block mt-1.5">{{ d.label }}</span>
+        </div>
+      </div>
+    </template>
+  </section>
 </template>

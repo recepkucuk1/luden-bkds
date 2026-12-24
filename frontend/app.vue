@@ -13,7 +13,10 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <NuxtPage />
+  <NuxtLoadingIndicator color="rgb(var(--c-brand))" :height="3" />
+  <NuxtLayout>
+    <NuxtPage />
+  </NuxtLayout>
   <InstallPromptSheet />
   <NotificationOptIn />
 </template>

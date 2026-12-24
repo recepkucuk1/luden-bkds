@@ -11,7 +11,8 @@ export default defineNuxtConfig({
   spaLoadingTemplate: 'spa-loading-template.html',
   modules: ['@nuxtjs/tailwindcss', '@vite-pwa/nuxt'],
 
-  css: ['~/assets/css/main.css'],
+  // main.css Tailwind'i de içerir; modül kendi varsayılan dosyasını ayrıca eklemesin
+  tailwindcss: { cssPath: '~/assets/css/main.css' },
 
   app: {
     head: {
@@ -142,7 +143,7 @@ export default defineNuxtConfig({
           },
         },
       ],
-      globPatterns: ['**/*.{js,css,svg,png,ico,html}'],
+      globPatterns: ['**/*.{js,css,svg,png,ico,html,woff2}'],
       importScripts: ['/sw-push.js'],
     },
     devOptions: {
