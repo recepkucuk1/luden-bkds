@@ -590,7 +590,7 @@ const statusBanner = computed<StatusBanner | null>(() => {
       <section class="mt-4">
         <div class="px-4 flex items-center justify-between mb-2">
           <h2 class="text-[11px] uppercase tracking-wider text-gray-500 dark:text-gray-400 font-medium">
-            Bugün
+            {{ dayTitle(snapshot) }}
           </h2>
           <span class="text-[11px] text-gray-400 dark:text-gray-500">{{ filteredList.length }} kişi</span>
         </div>

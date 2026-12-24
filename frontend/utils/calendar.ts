@@ -65,6 +65,11 @@ export function formatDayTr(date: string): string {
   });
 }
 
+/** Ana sayfadaki liste başlığı: bugünse "Bugün", geçmiş günse o günün tarihi. */
+export function dayTitle(day: { date: string; isToday: boolean }): string {
+  return day.isToday ? 'Bugün' : formatDayTr(day.date);
+}
+
 export function heatLevel(count: number, max: number): 0 | 1 | 2 | 3 | 4 {
   if (count <= 0 || max <= 0) return 0;
   const r = count / max;

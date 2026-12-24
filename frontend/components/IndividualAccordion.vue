@@ -37,9 +37,20 @@ const { backendUrl, photoUrl, authHeaders } = useBkds();
 const { toTime, initials } = useFormatters();
 
 const isOpen = ref(false);
-const activities = ref<Activity[]>([]);
-const loading = ref(false);
-const errorMsg = ref<string | null>(null);
+
+// Hareket listesi — kişinin okuması değişince (yeni okuma, sonradan eklenen
+// okuma) kart açıksa kendiliğinden yenilenir, kapalıysa açılınca.
+const { items: activities, loading, failed, load: loadActivities } = useFreshList<Activity>({
+  isOpen: () => isOpen.value,
+  version: () => `${props.todayActivityCount}:${props.lastActivity.uuid}`,
+  fetchItems: async () => {
+    const data = await $fetch<{ activities: Activity[] }>(
+      `${backendUrl}/api/individuals/${props.individual.uuid}/activities?date=${props.date}`,
+      { headers: authHeaders() },
+    );
+    return [...data.activities].sort((a, b) => b.activity_time.localeCompare(a.activity_time));
+  },
+});
 
 // Global "şu an" tick'i — index.vue'da her dakika güncelleniyor.
 // İçerideki kişi için süre canlı artar, geri sayım azalır.
@@ -65,28 +76,8 @@ const lessonBadgeClass = computed(() => {
   return 'bg-gray-300 text-gray-700';
 });
 
-const loadActivities = async () => {
-  if (activities.value.length > 0) return;
-  loading.value = true;
-  errorMsg.value = null;
-  try {
-    const data = await $fetch<{ activities: Activity[] }>(
-      `${backendUrl}/api/individuals/${props.individual.uuid}/activities?date=${props.date}`,
-      { headers: authHeaders() },
-    );
-    activities.value = [...data.activities].sort((a, b) =>
-      b.activity_time.localeCompare(a.activity_time),
-    );
-  } catch (err: any) {
-    errorMsg.value = 'Aktiviteler yüklenemedi';
-  } finally {
-    loading.value = false;
-  }
-};
-
 const toggle = () => {
   isOpen.value = !isOpen.value;
-  if (isOpen.value) loadActivities();
 };
 
 // Template'te `proxyPhoto` adıyla çağrılıyor — useBkds'in photoUrl'ünü alias et.
@@ -170,8 +161,8 @@ const proxyPhoto = photoUrl;
         </div>
 
         <!-- Error -->
-        <div v-else-if="errorMsg" class="p-3 text-xs text-red-600 dark:text-red-400">
-          {{ errorMsg }}
+        <div v-else-if="failed" class="p-3 text-xs text-red-600 dark:text-red-400">
+          Aktiviteler yüklenemedi
           <button class="underline ml-1" @click="loadActivities">Tekrar dene</button>
         </div>
 

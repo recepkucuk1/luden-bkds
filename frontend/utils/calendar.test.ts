@@ -9,6 +9,7 @@ import {
   assignLanes,
   axisRange,
   isoToTrMinutes,
+  dayTitle,
 } from './calendar';
 
 describe('ay matrisi', () => {
@@ -78,5 +79,14 @@ describe('zaman çizelgesi', () => {
   it('isoToTrMinutes — TR saat dilimine çevirir', () => {
     expect(isoToTrMinutes('2026-06-03T09:30:00+03:00')).toBe(570);
     expect(isoToTrMinutes('2026-06-03T06:00:00+00:00')).toBe(540);
+  });
+});
+
+describe('dayTitle', () => {
+  it('bugüne bakarken "Bugün" yazar', () => {
+    expect(dayTitle({ date: '2026-12-24', isToday: true })).toBe('Bugün');
+  });
+  it('geçmiş günde o günün tarihini yazar', () => {
+    expect(dayTitle({ date: '2026-12-23', isToday: false })).toBe('23 Aralık Çarşamba');
   });
 });
