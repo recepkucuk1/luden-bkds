@@ -30,6 +30,8 @@ import type { InnovaActivity, InnovaIndividual } from '../types/innova.js';
 const DEFAULT_INTERVAL_MS = 5000;  // 5 saniye (mesai saatleri)
 const OFFHOURS_INTERVAL_MS = 60_000; // 1 dakika (gece + pazar)
 const MAX_BACKOFF_MS = 5 * 60 * 1000; // 5 dakika
+// Tek bir takılma ekranı kırmızıya çevirmesin; üst üste ikinci hata kesintidir.
+const OFFLINE_AFTER_ERRORS = 2;
 
 /**
  * Şu an "mesai dışı" mı? (TR saati) — gece 22:00–06:59 arası veya Pazar.
@@ -57,6 +59,12 @@ const MAX_LISTENERS = 50;
 export interface NewActivityEvent {
   activity: InnovaActivity;
   individual: InnovaIndividual | null;
+}
+
+/** Telefona giden "BKDS sunucusundan veri alabiliyor muyuz" bilgisi. */
+export interface BryStatus {
+  online: boolean;
+  lastSuccessAt: string | null;
 }
 
 export interface PollingStats {
@@ -93,6 +101,7 @@ export class PollingService extends EventEmitter {
     private adapter: InnovaBryAdapter,
     private cache: CacheService,
     private intervalMs = DEFAULT_INTERVAL_MS,
+    private offHoursIntervalMs = OFFHOURS_INTERVAL_MS,
   ) {
     super();
     this.setMaxListeners(MAX_LISTENERS);
@@ -111,7 +120,7 @@ export class PollingService extends EventEmitter {
    * Backoff bunun üzerine biner (hata varsa daha da yavaşlar).
    */
   private effectiveIntervalMs(): number {
-    return isOffHours() ? OFFHOURS_INTERVAL_MS : this.intervalMs;
+    return isOffHours() ? this.offHoursIntervalMs : this.intervalMs;
   }
 
   stop(): void {
@@ -124,6 +133,23 @@ export class PollingService extends EventEmitter {
 
   isRunning(): boolean {
     return this.running;
+  }
+
+  getBryStatus(): BryStatus {
+    return {
+      online: this.consecutiveErrors < OFFLINE_AFTER_ERRORS,
+      lastSuccessAt: this.lastSuccessAt?.toISOString() ?? null,
+    };
+  }
+
+  /**
+   * Hata beklemesindeysek (5 dk'ya kadar uzar) sıradaki denemeyi hemen yap.
+   * BKDS'nin geri geldiğine dair başka bir kanıt olunca çağrılır.
+   */
+  retryNow(): void {
+    if (!this.running || this.consecutiveErrors === 0 || !this.timer) return;
+    clearTimeout(this.timer);
+    this.scheduleNextPoll(0);
   }
 
   getStats(): PollingStats {
@@ -147,6 +173,7 @@ export class PollingService extends EventEmitter {
     if (!this.running) return;
     this.timer = setTimeout(() => {
       this.timer = null;
+      const wasOnline = this.getBryStatus().online;
       void this.poll()
         .then(() => {
           // Başarı: sayaçları sıfırla, normal interval'a dön (mesai/gece duyarlı)
@@ -171,9 +198,11 @@ export class PollingService extends EventEmitter {
           );
         })
         .finally(() => {
-          if (this.running) {
-            this.scheduleNextPoll(this.currentDelayMs);
-          }
+          if (!this.running) return;
+          this.scheduleNextPoll(this.currentDelayMs);
+          // Sıradaki deneme zamanlandıktan sonra haber ver ki dinleyen retryNow diyebilsin
+          const status = this.getBryStatus();
+          if (status.online !== wasOnline) this.emit('statusChange', status);
         });
     }, delayMs);
   }
@@ -200,7 +229,7 @@ export class PollingService extends EventEmitter {
     try {
       this.rotateIfNewDay();
 
-      const summary = await this.adapter.getTodayActivitySummary({ pageSize: 100 });
+      const summary = await this.adapter.getFullActivitySummary();
       const uuids = summary.results.map((r) => r.individual_uuid);
 
       // Sinyal: her UUID için summary'deki en geç zaman (last_exit > first_entry).

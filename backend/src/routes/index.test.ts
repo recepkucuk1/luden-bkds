@@ -1,0 +1,127 @@
+import { test, type TestContext } from 'node:test';
+import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import Fastify from 'fastify';
+import websocket from '@fastify/websocket';
+import { registerRoutes } from './index.js';
+import { InnovaBryAdapter } from '../adapters/innova.js';
+import { CacheService } from '../services/cache.js';
+import { PresenceService } from '../services/presence.js';
+import { PollingService } from '../services/polling.js';
+import { AuthService } from '../services/auth.js';
+import { startFakeBkds } from '../test-support/fake-bkds.js';
+
+async function setup(t: TestContext, wsHeartbeatMs?: number) {
+  const bkds = await startFakeBkds({ people: 3 });
+  const adapter = new InnovaBryAdapter({ baseUrl: bkds.url, username: 'u', password: 'p' });
+  const cache = new CacheService(adapter);
+  const polling = new PollingService(adapter, cache, 20, 20);
+  polling.on('error', () => {});
+  const app = Fastify();
+  await app.register(websocket);
+  await registerRoutes(app, {
+    adapter,
+    cache,
+    presence: new PresenceService(adapter, cache),
+    polling,
+    // Gerçek ConfigService macOS Keychain'e dokunur; test ona hiç yaklaşmasın
+    configService: { isConfigured: () => true } as any,
+    authService: new AuthService(join(tmpdir(), 'brytakip-test-yok.json')),
+    onConfigured: () => {},
+    wsHeartbeatMs,
+  });
+  await app.ready();
+  t.after(async () => {
+    polling.stop();
+    await app.close();
+    await bkds.close();
+  });
+  return { bkds, polling, app };
+}
+
+/** WS bağlan, gelen mesajları biriktir; `until` sağlanınca döner. */
+async function openWs(app: any) {
+  const messages: any[] = [];
+  const ws = await app.injectWS('/ws', { socket: { remoteAddress: '127.0.0.1' } }, {
+    onInit: (s: any) => s.on('message', (d: Buffer) => messages.push(JSON.parse(d.toString()))),
+  });
+  const until = async (pred: (m: any) => boolean) => {
+    const deadline = Date.now() + 5000;
+    while (Date.now() < deadline) {
+      const hit = messages.find(pred);
+      if (hit) return hit;
+      await new Promise((r) => setTimeout(r, 5));
+    }
+    assert.fail(`beklenen mesaj gelmedi; gelenler: ${JSON.stringify(messages)}`);
+  };
+  return { ws, messages, until };
+}
+
+test('toplu listelerde engel kodu telefona gönderilmez', async (t) => {
+  const { app, bkds, polling } = await setup(t);
+
+  for (const url of ['/api/individuals-catalog?days=1', '/api/snapshot']) {
+    const res = await app.inject(url);
+    assert.equal(res.statusCode, 200);
+    assert.ok(res.body.includes(bkds.individuals[0].full_name), `${url} kişi taşımıyor`);
+    assert.ok(!res.body.includes('ENGEL-'), `${url} engel kodu sızdırıyor`);
+  }
+
+  const { until, ws } = await openWs(app);
+  polling.start();
+  await until((m) => m.type === 'snapshotReady');
+  bkds.addActivity(bkds.individuals[0].uuid, 'exit');
+  const msg = await until((m) => m.type === 'newActivity');
+  assert.equal(msg.payload.individual.full_name, bkds.individuals[0].full_name);
+  assert.ok(!JSON.stringify(msg).includes('ENGEL-'), 'canlı mesaj engel kodu sızdırıyor');
+  ws.terminate();
+});
+
+test('engel kodu kişi detayında ve raporda durmaya devam eder', async (t) => {
+  const { app, bkds } = await setup(t);
+  const detail = await app.inject(`/api/individuals/${bkds.individuals[0].uuid}/activities`);
+  assert.equal(detail.json().individual.disability_code, 'ENGEL-0001');
+  const csv = await app.inject('/api/daily-report');
+  assert.ok(csv.body.includes('ENGEL-0001'));
+});
+
+test('telefon bağlanır bağlanmaz BKDS durumunu öğrenir', async (t) => {
+  const { app } = await setup(t);
+  const { until, ws } = await openWs(app);
+  assert.equal((await until((m) => m.type === 'status')).payload.online, true);
+  ws.terminate();
+});
+
+test('BKDS düşünce bağlı telefona haber gider', async (t) => {
+  const { app, bkds, polling } = await setup(t);
+  const { until, ws } = await openWs(app);
+  polling.start();
+  await until((m) => m.type === 'snapshotReady');
+  bkds.mode = 'down';
+  const msg = await until((m) => m.type === 'status' && !m.payload.online);
+  assert.ok(msg.payload.lastSuccessAt);
+  ws.terminate();
+});
+
+test('hareket olmasa da bağlantı düzenli yoklanır', async (t) => {
+  const { app } = await setup(t, 20);
+  const { messages, ws } = await openWs(app);
+  await new Promise((r) => setTimeout(r, 200));
+  assert.ok(messages.filter((m) => m.type === 'status').length >= 3);
+  ws.terminate();
+});
+
+test('elle yenileme başarılı olunca kesinti uyarısı beklemeden kalkar', async (t) => {
+  const { app, bkds, polling } = await setup(t);
+  bkds.mode = 'down';
+  polling.start();
+  while (polling.getBryStatus().online) await new Promise((r) => setTimeout(r, 5));
+  // Bekleme uzasın diye birkaç hata daha biriksin
+  while (polling.getStats().consecutiveErrors < 5) await new Promise((r) => setTimeout(r, 5));
+  bkds.mode = 'up';
+  assert.equal((await app.inject('/api/snapshot')).statusCode, 200);
+  const deadline = Date.now() + 300; // sıradaki kendi denemesi 640ms sonra olurdu
+  while (!polling.getBryStatus().online && Date.now() < deadline) await new Promise((r) => setTimeout(r, 5));
+  assert.equal(polling.getBryStatus().online, true);
+});

@@ -40,9 +40,24 @@ import type { InnovaBryAdapter } from '../adapters/innova.js';
 import type { CacheService } from '../services/cache.js';
 import type { PresenceService } from '../services/presence.js';
 import { calculateLessons } from '../services/lessons.js';
-import type { PollingService, NewActivityEvent } from '../services/polling.js';
+import type { PollingService, NewActivityEvent, BryStatus } from '../services/polling.js';
 import type { ConfigService } from '../services/config.js';
 import type { AuthService } from '../services/auth.js';
+import type { InnovaIndividual } from '../types/innova.js';
+
+// Telefon bu süreden uzun sessizliği kopmuş bağlantı sayar
+// (frontend utils/connection.ts → WS_SILENCE_LIMIT_MS bunun 3 katı).
+const WS_HEARTBEAT_MS = 15_000;
+
+/**
+ * Engel kodu özel nitelikli sağlık verisidir (LEGAL_AND_KVKK.md §4): toplu
+ * listelerde ve canlı mesajlarda telefona hiç gönderilmez. Yalnız kişi
+ * detayında ("Detayları göster") ve CSV raporlarında bulunur.
+ */
+function withoutDisabilityCode(ind: InnovaIndividual): Omit<InnovaIndividual, 'disability_code'> {
+  const { disability_code: _hidden, ...rest } = ind;
+  return rest;
+}
 
 export interface RouteDeps {
   adapter: InnovaBryAdapter;
@@ -53,6 +68,7 @@ export interface RouteDeps {
   authService: AuthService;
   // Config kaydedilince çağrılır — server.ts'in polling'i başlatması için
   onConfigured: () => void;
+  wsHeartbeatMs?: number;
 }
 
 /**
@@ -100,6 +116,7 @@ const LOCALHOST_ONLY_PATHS = new Set<string>([
 
 export async function registerRoutes(app: FastifyInstance, deps: RouteDeps): Promise<void> {
   const { adapter, cache, presence, polling, configService, authService, onConfigured } = deps;
+  const wsHeartbeatMs = deps.wsHeartbeatMs ?? WS_HEARTBEAT_MS;
 
   // ─── Auth middleware (preHandler) ─────────────────────────
   // Sadece /api/ ve /ws path'leri korumalı.
@@ -337,7 +354,15 @@ export async function registerRoutes(app: FastifyInstance, deps: RouteDeps): Pro
     try {
       const data = await presence.getSnapshot({ date });
       reply.header('Cache-Control', data.isToday ? 'no-store' : 'private, max-age=300');
-      return data;
+      // Liste geldi demek BKDS ayakta; polling uzun beklemedeyse onu da uyandır.
+      polling.retryNow();
+      return {
+        ...data,
+        presence: data.presence.map((p) => ({
+          ...p,
+          individual: withoutDisabilityCode(p.individual),
+        })),
+      };
     } catch (err) {
       app.log.error({ err, date }, 'snapshot failed');
       return reply.code(502).send({ error: 'INNOVA bağlantısı kurulamadı' });
@@ -508,7 +533,13 @@ export async function registerRoutes(app: FastifyInstance, deps: RouteDeps): Pro
     try {
       const data = await presence.getAllIndividuals({ lookBackDays: days });
       reply.header('Cache-Control', 'private, max-age=300');
-      return data;
+      return {
+        ...data,
+        individuals: data.individuals.map((e) => ({
+          ...e,
+          individual: withoutDisabilityCode(e.individual),
+        })),
+      };
     } catch (err) {
       app.log.error({ err }, 'individuals-catalog failed');
       return reply.code(502).send({ error: 'INNOVA bireyler listesi alınamadı' });
@@ -661,22 +692,34 @@ export async function registerRoutes(app: FastifyInstance, deps: RouteDeps): Pro
       app.log.info('ws client connected');
 
       const onNew = (e: NewActivityEvent) => {
-        socket.send(JSON.stringify({ type: 'newActivity', payload: e }));
+        const individual = e.individual && withoutDisabilityCode(e.individual);
+        socket.send(JSON.stringify({ type: 'newActivity', payload: { ...e, individual } }));
       };
       const onSnapshot = () => {
         socket.send(JSON.stringify({ type: 'snapshotReady' }));
       };
 
+      const sendStatus = (status: BryStatus = polling.getBryStatus()) => {
+        socket.send(JSON.stringify({ type: 'status', payload: status }));
+      };
+
       polling.on('newActivity', onNew);
       polling.on('snapshotReady', onSnapshot);
+      polling.on('statusChange', sendStatus);
+      // Düzenli yoklama: bilgisayar aniden kapanırsa/uyursa telefon bunu kapanma
+      // mesajı almadan, sessizlikten anlar.
+      const heartbeat = setInterval(() => sendStatus(), wsHeartbeatMs);
 
       socket.on('close', () => {
         polling.off('newActivity', onNew);
         polling.off('snapshotReady', onSnapshot);
+        polling.off('statusChange', sendStatus);
+        clearInterval(heartbeat);
         app.log.info('ws client disconnected');
       });
 
       socket.send(JSON.stringify({ type: 'hello', time: new Date().toISOString() }));
+      sendStatus();
     },
   );
 }

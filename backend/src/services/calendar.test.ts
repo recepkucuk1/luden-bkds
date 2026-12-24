@@ -38,9 +38,9 @@ const DAY_SUMMARIES: Record<string, InnovaDailySummary[]> = {
 };
 
 const fakeAdapter = {
-  async getTodayActivitySummary(opts?: { date?: string }) {
-    const results = DAY_SUMMARIES[opts?.date ?? ''] ?? [];
-    return { count: results.length, next: null, previous: null, results };
+  async getFullActivitySummary(date?: string) {
+    const results = DAY_SUMMARIES[date ?? ''] ?? [];
+    return { count: results.length, results };
   },
 };
 

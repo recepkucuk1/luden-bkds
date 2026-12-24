@@ -9,6 +9,8 @@
  * Nuxt'ın useState'i sayesinde state SSR-safe ve global.
  */
 
+import { isSilent, type BryStatus } from '~/utils/connection';
+
 interface Individual {
   uuid: string;
   full_name: string;
@@ -16,7 +18,6 @@ interface Individual {
   individual_type: number;
   gender: 'Erkek' | 'Kadın';
   birth_date: string | null;
-  disability_code: string;
 }
 
 interface Activity {
@@ -114,6 +115,13 @@ export async function ensureBackendPort(): Promise<void> {
   // Bulunamadı → default 8787 kalır; _discoveryDone false, sonra tekrar denenebilir.
 }
 
+// WebSocket uygulama genelinde TEKTİR: kaç bileşen useBkds() çağırırsa çağırsın
+// aynı bağlantıyı paylaşır, sayfa değişince de açık kalır (bildirimler sürsün).
+let ws: WebSocket | null = null;
+let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+let healthCheckTimer: ReturnType<typeof setInterval> | null = null;
+let lastMessageAt = 0;
+
 export const useBkds = () => {
   const config = useRuntimeConfig();
   const auth = useAuth();
@@ -151,6 +159,13 @@ export const useBkds = () => {
   const loading = useState<boolean>('bkds-loading', () => false);
   const error = useState<string | null>('bkds-error', () => null);
   const wsConnected = useState<boolean>('bkds-ws-connected', () => false);
+  // Bilgisayar BRY sunucusundan veri alabiliyor mu (backend WS ile bildirir)
+  const bryStatus = useState<BryStatus>('bkds-bry-status', () => ({
+    online: true,
+    lastSuccessAt: null,
+  }));
+  // Bilgisayara bağlıyız ama o BRY sunucusuna ulaşamıyor
+  const bryOutage = computed(() => wsConnected.value && !bryStatus.value.online);
   const lastNotification = useState<{ name: string; type: string; time: string } | null>(
     'bkds-last-notif',
     () => null,
@@ -204,10 +219,6 @@ export const useBkds = () => {
       loading.value = false;
     }
   };
-
-  let ws: WebSocket | null = null;
-  let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-  let healthCheckTimer: ReturnType<typeof setInterval> | null = null;
 
   // Yerel bildirim — telefon kurum WiFi'sinde ve uygulama açıkken/yakındayken çalışır.
   // Push subscription, VAPID, Apple/Google sunucuları YOK. Veri kurum dışına çıkmıyor.
@@ -264,45 +275,46 @@ export const useBkds = () => {
     }
   };
 
-  // WebSocket sağlık kontrolü — ölü ise yeniden bağlan
-  // iOS PWA arkaplandan dönüşte WS bazen "yarı ölü" kalır, bu onu çözer
+  // WebSocket sağlık kontrolü — kapalı ya da "yarı ölü" ise yeniden bağlan.
+  // Yarı ölü: bilgisayar uyudu / WiFi koptu / iOS arkaplandan döndü; tarayıcı
+  // bağlantıyı hâlâ açık sanır ama mesaj gelmez.
   const ensureConnected = () => {
-    if (typeof window === 'undefined') return;
-    if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
-      connectWs();
-    }
+    if (document.visibilityState !== 'visible') return;
+    const closed =
+      !ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING;
+    if (closed || isSilent(lastMessageAt, Date.now())) connectWs();
   };
 
   const connectWs = () => {
     if (typeof window === 'undefined') return;
-    // Eski bağlantı varsa kapat ve yenisini kur
-    if (ws) {
-      try { ws.close(); } catch {}
-      ws = null;
-    }
+    // Eski bağlantı varsa bırak ve yenisini kur. Önce `ws` boşaltılır: eskisinin
+    // geç gelen olayları (özellikle onclose) yeni bağlantıyı etkilememeli, yoksa
+    // her kapanış yeni bir bağlanma tetikler ve 2 sn'lik sonsuz döngü olur.
+    const old = ws;
+    ws = null;
+    wsConnected.value = false;
+    try { old?.close(); } catch {}
     if (reconnectTimer) {
       clearTimeout(reconnectTimer);
       reconnectTimer = null;
     }
 
     const wsUrl = backendUrl.replace(/^http/, 'ws') + '/ws' + auth.wsTokenParam();
-    ws = new WebSocket(wsUrl);
+    const socket = new WebSocket(wsUrl);
+    ws = socket;
+    lastMessageAt = Date.now();
+    healthCheckTimer ??= setInterval(ensureConnected, 5000);
 
-    ws.onopen = () => {
+    socket.onopen = () => {
+      if (socket !== ws) return;
       wsConnected.value = true;
       // Bağlanır bağlanmaz snapshot'ı yenile (uzun süre bağlantısızken state eski olabilir)
       fetchSnapshot();
-      // Heartbeat başlat (sağlık kontrolü)
-      if (healthCheckTimer) clearInterval(healthCheckTimer);
-      healthCheckTimer = setInterval(() => {
-        // Sayfa görünür ve WS kapalıysa yeniden bağlan
-        if (document.visibilityState === 'visible') {
-          ensureConnected();
-        }
-      }, 5000);
     };
 
-    ws.onmessage = (ev) => {
+    socket.onmessage = (ev) => {
+      if (socket !== ws) return;
+      lastMessageAt = Date.now();
       try {
         const msg = JSON.parse(ev.data);
         if (msg.type === 'newActivity') {
@@ -321,18 +333,22 @@ export const useBkds = () => {
           }, 4000);
         } else if (msg.type === 'snapshotReady') {
           fetchSnapshot();
+        } else if (msg.type === 'status') {
+          const status: BryStatus = msg.payload;
+          const recovered = status.online && !bryStatus.value.online;
+          bryStatus.value = status;
+          // Kesinti bitti ya da son liste isteği hata verdi → kullanıcı bir şeye
+          // basmadan listeyi tazele, uyarı kendiliğinden kalksın
+          if (recovered || (status.online && error.value)) fetchSnapshot();
         }
       } catch {
         /* ignore parse errors */
       }
     };
 
-    ws.onclose = () => {
+    socket.onclose = () => {
+      if (socket !== ws) return;
       wsConnected.value = false;
-      if (healthCheckTimer) {
-        clearInterval(healthCheckTimer);
-        healthCheckTimer = null;
-      }
       // Sayfa görünürse 2 sn sonra reconnect dene
       if (reconnectTimer) clearTimeout(reconnectTimer);
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
@@ -340,18 +356,9 @@ export const useBkds = () => {
       }
     };
 
-    ws.onerror = () => {
-      ws?.close();
+    socket.onerror = () => {
+      socket.close();
     };
-  };
-
-  const disconnectWs = () => {
-    if (reconnectTimer) clearTimeout(reconnectTimer);
-    reconnectTimer = null;
-    if (healthCheckTimer) clearInterval(healthCheckTimer);
-    healthCheckTimer = null;
-    ws?.close();
-    ws = null;
   };
 
   /**
@@ -374,19 +381,12 @@ export const useBkds = () => {
   const authHeaders = (): Record<string, string> => auth.authHeader();
 
   /**
-   * Seçili günü değiştir. null = bugün (canlı + WS), YYYY-MM-DD = geçmiş gün (statik).
-   * Geçmişe geçince WS kapanır, bugüne dönünce yeniden bağlanır.
+   * Seçili günü değiştir. null = bugün (canlı), YYYY-MM-DD = geçmiş gün.
+   * WS geçmişe bakarken de açık kalır: giriş/çıkış bildirimleri kesilmesin.
    */
   const setDate = async (date: string | null) => {
     selectedDate.value = date;
-    if (date === null) {
-      // Bugüne dönüş — WS yeniden bağlan (initial fetchSnapshot WS onopen'da)
-      connectWs();
-    } else {
-      // Geçmiş gün — WS kapat, doğrudan fetch
-      disconnectWs();
-      await fetchSnapshot();
-    }
+    await fetchSnapshot();
   };
 
   return {
@@ -394,12 +394,13 @@ export const useBkds = () => {
     loading,
     error,
     wsConnected,
+    bryStatus,
+    bryOutage,
     lastNotification,
     selectedDate,
     setDate,
     fetchSnapshot,
     connectWs,
-    disconnectWs,
     backendUrl,
     photoUrl,
     authHeaders,

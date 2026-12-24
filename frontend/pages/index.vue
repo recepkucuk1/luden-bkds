@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { lessonsFromMinutes } from '~/composables/useLessons';
 
-const { snapshot, loading, error, fetchSnapshot, connectWs, disconnectWs, selectedDate, setDate } = useBkds();
+const { snapshot, loading, error, bryStatus, bryOutage, fetchSnapshot, connectWs, selectedDate, setDate } = useBkds();
 
 // TR günü "bugün" string'i — date input max'ı + bugüne dönüş kontrolü için
 const todayStr = computed(() =>
@@ -110,7 +110,6 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
-  disconnectWs();
   if (nowTimer) clearInterval(nowTimer);
   if (licenseTickTimer) clearInterval(licenseTickTimer);
 });
@@ -244,7 +243,7 @@ const cameraWarning = computed(() => {
   return null;
 });
 
-// Durum şeridi — tek öncelikli uyarı (öncelik: veri hatası > kamera).
+// Durum şeridi — tek öncelikli uyarı (öncelik: BRY kesintisi > veri hatası > kamera).
 // Lisans/abonelik hard error'ları yukarıdaki tam ekran modalla ele alınır,
 // burada tekrarlanmaz. Trial/cancel countdown banner'ları soft uyarılar
 // olduğu için kendi v-if zincirinde ayrı kalır.
@@ -260,6 +259,15 @@ interface StatusBanner {
 }
 
 const statusBanner = computed<StatusBanner | null>(() => {
+  // Geçmiş gün listesi kesintiden etkilenmez; uyarı yalnız bugüne bakarken
+  if (bryOutage.value && isViewingToday.value) {
+    return {
+      tone: 'red',
+      title: 'BRY sunucusundan veri gelmiyor',
+      detail: outageMessage(bryStatus.value.lastSuccessAt, new Date(now.value)),
+      actions: [{ kind: 'retry', label: 'Tekrar dene' }],
+    };
+  }
   if (error.value) {
     return {
       tone: 'red',

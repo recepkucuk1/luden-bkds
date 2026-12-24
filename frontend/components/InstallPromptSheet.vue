@@ -103,7 +103,6 @@ const onLater = () => install.markDismissed();
 
               <p class="text-sm text-gray-600 dark:text-gray-300 mb-4 leading-relaxed">
                 Tarayıcı çubukları olmadan tam ekran. İkonu home screen'de.
-                Bildirimler de açılabilir.
               </p>
 
               <!-- iOS rehberi: 3 adım, ikon eşliğinde -->

@@ -161,7 +161,7 @@ luden-bkds/
 |----------|----------|
 | `POST /api/users/login/` | Login, JWT token döner |
 | `GET /api/users/get-data/` | Kullanıcı bilgisi |
-| `GET /api/activities/individual-activity/each-individual/?page_size=100&ordering=-first_entry&start_time=...&end_time=...` | Bugünkü özet (UUID + first_entry + last_exit + has_manuel_match) |
+| `GET /api/activities/individual-activity/each-individual/?page=1&page_size=200&ordering=-first_entry&start_time=...&end_time=...` | Bugünkü özet (UUID + first_entry + last_exit + has_manuel_match) |
 | `GET /api/activities/individual-activity/?individual={uuid}&page=1&page_size=20&start_time=...&end_time=...` | Bireyin tüm aktiviteleri |
 | `GET /api/activities/bkmsy-individuals/{uuid}/` | Birey detayı (full_name maskeli, individual_type, gender, birth_date, disability_code) |
 
@@ -243,7 +243,7 @@ Workflow dosyası: `.github/workflows/build.yml`
 5. ~~Sistem tray + auto-start yok~~ → **Faz 12e'de tamamlandı** (always-on background app pattern).
 6. **Bildirim kapsamı (kasıtlı)** — sadece kurum WiFi'sinde + uygulama açık/yakındayken çalışır. Telefon kurum dışına çıkınca veya ekran uzun süre kilitliyken bildirim gelmez. KVKK ve sektör konumlanması nedeniyle bilinçli karar.
 7. **Şifre saklama (Mac'te keychain, diğer platformlarda plaintext)** — Linux libsecret + Windows DPAPI Faz 2'de eklenecek. Şu an Mac üretimde, gerisi park.
-8. **Pagination 100 birey limiti** — INNOVA sayfa sayfa veri verir, biz şu an ilk sayfayı (100 birey) çekiyoruz. >100 aktif birey/gün olan kurumda eksik liste. Pilot ölçek için sorun değil; 200+ kurumlu kurumlar için Faz 2'de pagination chase eklenecek.
+8. ~~Pagination 100 birey limiti~~ → **Çözüldü**: adapter `next` bitene kadar tüm sayfaları gezer (`getFullActivitySummary`, `listAllIndividuals`). Ekran, rapor ve polling tam listeyi kullanır.
 
 ---
 
