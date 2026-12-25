@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { addDays, axisTicks, daySessions, daySummary, isSoon, lessonSpans, maskedParts, rulerFills } from './dayView';
+import { addDays, axisTicks, daySessions, daySummary, isSoon, lessonSpans, lessonTimes, maskedParts, rulerFills } from './dayView';
 
 describe('rulerFills — 40/90/140 dk cetveli', () => {
   it('bölmeler sırayla dolar', () => {
@@ -9,6 +9,21 @@ describe('rulerFills — 40/90/140 dk cetveli', () => {
     expect(rulerFills(65)).toEqual([1, 0.5, 0]);
     expect(rulerFills(140)).toEqual([1, 1, 1]);
     expect(rulerFills(300)).toEqual([1, 1, 1]);
+  });
+});
+
+describe('lessonTimes — cetvelin altındaki saatler', () => {
+  const at = (hms: string) => Date.parse(`2026-12-24T${hms}+03:00`);
+  const times = (hms: string) => lessonTimes(`2026-12-24T${hms}+03:00`).map((iso) => Date.parse(iso));
+
+  it('girişten 40, 90 ve 140 dk sonrası', () => {
+    expect(times('10:52:00')).toEqual([at('11:32:00'), at('12:22:00'), at('13:12:00')]);
+  });
+  it('yazan saatte ders kesin dolmuştur: girişin saniyesi varsa sonraki dakikaya çıkar', () => {
+    const [first] = times('10:52:48.865141');
+    expect(first).toBe(at('11:33:00'));
+    const stay = (first - at('10:52:48.865')) / 60000;
+    expect(rulerFills(stay)[0]).toBe(1);
   });
 });
 

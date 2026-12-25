@@ -14,7 +14,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ select: [] }>();
 
-const { inside, minutes, lesson, soon, times, duration, singleReading, next } = usePersonDay(props);
+const { inside, minutes, lesson, lessonClock, soon, times, duration, singleReading, next } = usePersonDay(props);
 
 const isOpen = ref(false);
 const expanded = computed(() => isOpen.value && !props.panel);
@@ -62,6 +62,7 @@ const onClick = () => {
         :minutes="minutes"
         :inside="inside"
         :soon="soon"
+        :clock="lessonClock"
         class="col-span-full mt-1.5 desk:col-span-1 desk:mt-0 desk:order-2"
       />
       <span v-else class="hidden desk:block desk:order-2" />

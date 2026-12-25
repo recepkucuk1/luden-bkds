@@ -40,6 +40,10 @@ export const usePersonDay = (props: PersonDayProps) => {
       ? lessonsFromMinutes(minutes.value, { isOngoing: inside.value })
       : null,
   );
+  /** Cetvelin altına: derslerin dolacağı saatler. Yalnız içerideki öğrencide; çıkmış olana gerekmez. */
+  const lessonClock = computed(() =>
+    inside.value && lesson.value ? lessonTimes(props.person.firstEntry!).map(toTime) : null,
+  );
   const soon = computed(() => isSoon(lesson.value?.minutesToNextLesson ?? null, inside.value));
 
   /** "09:12 – 11:40" / "09:12" / "3 hareket" */
@@ -62,7 +66,7 @@ export const usePersonDay = (props: PersonDayProps) => {
     return inside.value ? `${left} dk sonra ${lessons + 1}. ders` : `${lessons + 1}. derse ${left} dk`;
   });
 
-  return { inside, minutes, lesson, soon, times, duration, singleReading, next };
+  return { inside, minutes, lesson, lessonClock, soon, times, duration, singleReading, next };
 };
 
 /**

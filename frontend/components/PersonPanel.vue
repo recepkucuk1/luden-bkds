@@ -4,7 +4,7 @@ import { LESSON_THRESHOLDS } from '../composables/useLessons';
 
 /** Geniş ekranda sağ panel: seçilen kişinin günü. Kişi ya da gün değişince yeniden kurulur (:key). */
 const props = defineProps<{ person: PresenceItem; date: string; isToday: boolean }>();
-const { inside, minutes, lesson, soon, times, duration, singleReading, next } = usePersonDay(props);
+const { inside, minutes, lesson, lessonClock, soon, times, duration, singleReading, next } = usePersonDay(props);
 
 const ready = ref(false);
 onMounted(() => (ready.value = true));
@@ -24,8 +24,8 @@ const { items, loading, failed, load } = useDayActivities(props, () => ready.val
         {{ lesson.lessons }}<span class="ml-1.5 text-2xl tracking-normal">ders</span>
       </p>
       <p class="mt-1.5 mb-4" :class="soon ? 'font-bold text-warn' : 'text-muted'">{{ next }}</p>
-      <LessonRuler :minutes="minutes" :inside="inside" :soon="soon" size="lg" />
-      <div class="grid grid-cols-[40fr_50fr_50fr] gap-[3px] mt-1.5 text-xs text-muted text-right">
+      <LessonRuler :minutes="minutes" :inside="inside" :soon="soon" size="lg" :clock="lessonClock" />
+      <div v-if="!lessonClock" class="grid grid-cols-[40fr_50fr_50fr] gap-[3px] mt-1.5 text-xs text-muted text-right">
         <span v-for="limit in LESSON_THRESHOLDS" :key="limit">{{ limit }} dk</span>
       </div>
     </section>
