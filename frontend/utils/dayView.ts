@@ -20,6 +20,19 @@ export function rulerFills(minutes: number): number[] {
   });
 }
 
+/**
+ * Cetvelin bölmelerinin dolduğu anlar (ISO): girişten 40, 90 ve 140 dk sonrası.
+ * Girişin saniyesi varsa sonraki dakikaya çıkar: yazan saatte ders kesin dolmuş
+ * olsun, o saatte çıkan öğrencinin dersi 39 dk 50 sn'de kalmasın.
+ */
+export function lessonTimes(firstEntry: string): string[] {
+  const minute = 60_000;
+  const start = Date.parse(firstEntry);
+  return LESSON_THRESHOLDS.map((limit) =>
+    new Date(Math.ceil((start + limit * minute) / minute) * minute).toISOString(),
+  );
+}
+
 export interface LessonSpan {
   start: number;
   end: number;
