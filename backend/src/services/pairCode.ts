@@ -6,7 +6,9 @@
  *
  *  - Yalnız bellekte durur, 10 dakika geçerlidir.
  *  - Doğru girilince DEĞİŞMEZ: aynı kodla arka arkaya birkaç cihaz eşlenebilir.
- *  - Yanlışta hemen değişmez (yazım hatasına tolerans), 5 yanlıştan sonra değişir.
+ *  - Yanlışta hemen değişmez (yazım hatasına tolerans), 5 yanlıştan sonra ölür.
+ *    Yenisi ancak bilgisayarda yeniden gösterilince üretilir; yoksa ağdaki bir
+ *    program durmadan tahmin deneyebilirdi.
  */
 import { randomInt } from 'node:crypto';
 
@@ -40,7 +42,10 @@ export class PairCode {
       this.wrongAttempts = 0;
       return true;
     }
-    if (++this.wrongAttempts >= MAX_WRONG_ATTEMPTS) this.rotate();
+    if (++this.wrongAttempts >= MAX_WRONG_ATTEMPTS) {
+      this.code = null;
+      this.expires = 0;
+    }
     return false;
   }
 

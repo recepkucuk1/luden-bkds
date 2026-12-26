@@ -34,7 +34,8 @@ export class PairCode {
 }
 ```
 
-- [x] Test: doğru kod iki kez geçer; 5 yanlıştan sonra eski kod geçmez; 10 dakika sonra geçmez.
+- [x] Test: doğru kod iki kez geçer; 5 yanlıştan sonra kod ölür, bilgisayarda yeniden gösterilince
+  yenisi üretilir; 10 dakika sonra geçmez.
 - [x] `auth.ts` bunu kullanır; dışarıya açık yöntemleri değişmez.
 
 ### 3. `services/screenAccess.ts`
@@ -86,6 +87,8 @@ export function pollDelay(now: Date, screenActive: boolean, normalMs: number, of
 - [x] Test: hafta içi gündüz normal; pazar gündüz ekran kapalıyken yavaş, açıkken normal; gece her
   durumda yavaş.
 - [x] `PollingService.setScreenActive(fn)`.
+- [x] `hurry()`: ekran açıldığında sıradaki yoklama gereğinden uzaktaysa beklemeden yapılır
+  (paket denemesinde ortaya çıktı: pazar günü ilk bir dakika kör geçiyordu).
 - [x] `retryDelay(errors, screenActive, normalMs)`: BKDS kesintisinde ekran açıkken en çok 30 sn beklenir
   (tarayıcı denemesinde ortaya çıktı: bekleme 5 dakikaya uzuyordu).
 

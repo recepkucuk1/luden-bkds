@@ -148,6 +148,23 @@ export class PollingService extends EventEmitter {
     this.isScreenActive = isActive;
   }
 
+  /** Şu anki duruma göre iki yoklama arası: kesintide seyrekleşir. */
+  private nextDelayMs(): number {
+    return this.consecutiveErrors > 0
+      ? retryDelay(this.consecutiveErrors, this.isScreenActive(), this.intervalMs)
+      : this.effectiveIntervalMs();
+  }
+
+  /**
+   * Sıradaki yoklama gereğinden uzaktaysa hemen yap. Ekran yeni açıldığında olur:
+   * bekleme, ekran kapalıyken pazar (1 dk) ya da kesinti (5 dk) hızına göre kurulmuştur.
+   */
+  hurry(): void {
+    if (!this.running || !this.timer || this.currentDelayMs <= this.nextDelayMs()) return;
+    clearTimeout(this.timer);
+    this.scheduleNextPoll(0);
+  }
+
   stop(): void {
     this.running = false;
     if (this.timer) {
@@ -203,7 +220,6 @@ export class PollingService extends EventEmitter {
         .then(() => {
           // Başarı: sayaçları sıfırla, normal interval'a dön (mesai/gece duyarlı)
           this.consecutiveErrors = 0;
-          this.currentDelayMs = this.effectiveIntervalMs();
           this.lastSuccessAt = new Date();
           this.totalPolls++;
         })
@@ -214,15 +230,10 @@ export class PollingService extends EventEmitter {
           this.lastErrorAt = new Date();
           this.lastErrorMessage = err?.message ?? String(err);
           this.emit('error', err);
-
-          this.currentDelayMs = retryDelay(
-            this.consecutiveErrors,
-            this.isScreenActive(),
-            this.intervalMs,
-          );
         })
         .finally(() => {
           if (!this.running) return;
+          this.currentDelayMs = this.nextDelayMs();
           this.scheduleNextPoll(this.currentDelayMs);
           // Sıradaki deneme zamanlandıktan sonra haber ver ki dinleyen retryNow diyebilsin
           const status = this.getBryStatus();

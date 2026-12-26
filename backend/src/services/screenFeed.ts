@@ -120,6 +120,7 @@ export class ScreenFeed {
 
   /** `ok: false` = şu an güvenilir bilgi yok; eski liste doğruymuş gibi gösterilmez. */
   async read(now = Date.now()): Promise<{ ok: boolean; rows: ScreenRow[] }> {
+    this.polling.hurry();
     if (!this.isBkdsFresh(now)) return { ok: false, rows: [] };
     if (now - this.triedAt > REFRESH_MS) {
       const refreshed = this.refresh();

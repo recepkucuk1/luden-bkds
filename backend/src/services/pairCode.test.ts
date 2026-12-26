@@ -24,6 +24,8 @@ test('beş yanlış denemeden sonra eski kod geçmez', () => {
   for (let i = 0; i < 4; i++) assert.equal(pair.verify(wrongFor(code)), false);
   assert.equal(pair.verify(code), true, 'dört yanlış kodu düşürmemeli');
   for (let i = 0; i < 5; i++) pair.verify(wrongFor(code));
+  assert.equal(pair.expiresAt(), 0, 'bilgisayarda yeniden gösterilene kadar geçerli kod olmamalı');
+  assert.equal(pair.verify(code), false);
   assert.notEqual(pair.current(), code);
   assert.equal(pair.verify(code), false);
 });

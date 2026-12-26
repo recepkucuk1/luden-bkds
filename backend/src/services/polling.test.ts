@@ -103,3 +103,33 @@ test('kesintide denemeler seyrekleşir; veli ekranı açıkken en çok yarım da
   assert.deepEqual(delays(false), [10_000, 20_000, 40_000, 80_000, 300_000]);
   assert.deepEqual(delays(true), [10_000, 20_000, 30_000, 30_000, 30_000]);
 });
+
+for (const [name, now, hurries] of [
+  ['pazar gündüz veli ekranı açılınca dakikalık bekleme yarıda kesilir', '2026-12-27T14:00:00+03:00', true],
+  ['gece veli ekranı açılınca bekleme kesilmez', '2026-12-27T23:00:00+03:00', false],
+] as const) {
+  test(name, async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.parse(now) });
+    const bkds = await startFakeBkds({ people: 2 });
+    const adapter = new InnovaBryAdapter({ baseUrl: bkds.url, username: 'u', password: 'p' });
+    const polling = new PollingService(adapter, new CacheService(adapter), 20, 60_000);
+    t.after(async () => {
+      polling.stop();
+      await bkds.close();
+    });
+    let active = false;
+    polling.setScreenActive(() => active);
+    const pollsAfterHurry = async () => {
+      polling.hurry();
+      await new Promise((r) => setTimeout(r, 250));
+      return polling.getStats().totalPolls;
+    };
+
+    polling.start();
+    await next(polling, 'snapshotReady');
+    assert.equal(await pollsAfterHurry(), 1, 'ekran kapalıyken acele etmez');
+    active = true;
+    const polls = await pollsAfterHurry();
+    assert.ok(hurries ? polls > 3 : polls === 1, `${polls} yoklama`);
+  });
+}
