@@ -165,6 +165,8 @@ export const useBkds = () => {
     lastSuccessAt: null,
   }));
   // Bilgisayara bağlıyız ama o BRY sunucusuna ulaşamıyor
+  // Abonelik engeli: telefona gösterilecek metin (yalnız telefonda dolar), yoksa null
+  const licenseMessage = useState<string | null>('bkds-license-message', () => null);
   const bryOutage = computed(() => wsConnected.value && !bryStatus.value.online);
   const lastNotification = useState<{ name: string; type: string; time: string } | null>(
     'bkds-last-notif',
@@ -184,6 +186,7 @@ export const useBkds = () => {
         headers: auth.authHeader(),
       });
       snapshot.value = data;
+      licenseMessage.value = null;
     } catch (err: any) {
       // 401 → token geçersiz, eşleştirme sayfasına gönder
       if (err?.response?.status === 401 && !auth.isLocalhost()) {
@@ -197,7 +200,9 @@ export const useBkds = () => {
       // Hata mesajını duruma göre insancıllaştır
       const status = err?.response?.status;
       const backendError = err?.data?.error;
-      if (status === 502) {
+      if (status === 402) {
+        licenseMessage.value = backendError;
+      } else if (status === 502) {
         // Backend BRY'ye ulaşamadı
         error.value = backendError ?? 'BRY sunucusuna ulaşılamıyor. Sunucu açık mı, aynı ağda mısınız?';
       } else if (status === 503) {
@@ -337,9 +342,11 @@ export const useBkds = () => {
           const status: BryStatus = msg.payload;
           const recovered = status.online && !bryStatus.value.online;
           bryStatus.value = status;
-          // Kesinti bitti ya da son liste isteği hata verdi → kullanıcı bir şeye
-          // basmadan listeyi tazele, uyarı kendiliğinden kalksın
-          if (recovered || (status.online && error.value)) fetchSnapshot();
+          const reopened = licenseMessage.value !== null && !msg.licenseMessage;
+          licenseMessage.value = msg.licenseMessage ?? null;
+          // Kesinti ya da abonelik engeli bitti, ya da son liste isteği hata verdi →
+          // kullanıcı bir şeye basmadan listeyi tazele, uyarı kendiliğinden kalksın
+          if (recovered || reopened || (status.online && error.value)) fetchSnapshot();
         }
       } catch {
         /* ignore parse errors */
@@ -396,6 +403,7 @@ export const useBkds = () => {
     wsConnected,
     bryStatus,
     bryOutage,
+    licenseMessage,
     lastNotification,
     selectedDate,
     setDate,

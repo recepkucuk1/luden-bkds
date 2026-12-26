@@ -18,7 +18,10 @@
  *   GET  /api/auth/devices     → kayıtlı token sayısı (LOCALHOST-ONLY)
  *   POST /api/auth/revoke-all  → tüm token'ları iptal (LOCALHOST-ONLY)
  *
- * Veri endpoint'leri (config + token gerekir):
+ * Lisans:
+ *   POST /api/license/report   → penceredeki lisans kontrolünün sonucu (LOCALHOST-ONLY)
+ *
+ * Veri endpoint'leri (config + token gerekir; abonelik engelinde telefona 402):
  *   GET  /api/snapshot
  *   GET  /api/individuals/:uuid
  *   GET  /api/individuals/:uuid/activities   (?date=YYYY-MM-DD, yoksa bugün)
@@ -43,6 +46,7 @@ import { calculateLessons } from '../services/lessons.js';
 import type { PollingService, NewActivityEvent, BryStatus } from '../services/polling.js';
 import type { ConfigService } from '../services/config.js';
 import type { AuthService } from '../services/auth.js';
+import type { LicenseGate, LicenseReport } from '../services/licenseGate.js';
 import type { InnovaIndividual } from '../types/innova.js';
 
 // Telefon bu süreden uzun sessizliği kopmuş bağlantı sayar
@@ -66,6 +70,7 @@ export interface RouteDeps {
   polling: PollingService;
   configService: ConfigService;
   authService: AuthService;
+  licenseGate: LicenseGate;
   // Config kaydedilince çağrılır — server.ts'in polling'i başlatması için
   onConfigured: () => void;
   wsHeartbeatMs?: number;
@@ -112,10 +117,25 @@ const LOCALHOST_ONLY_PATHS = new Set<string>([
   '/api/network/info',
   '/api/diagnostics',
   '/api/diagnostics/log',
+  '/api/license/report',
 ]);
 
+/** Penceredeki lisans kontrolünün sonucu; anlaşılmıyorsa null. */
+function parseLicenseReport(body: any): LicenseReport | null {
+  switch (body?.result) {
+    case 'valid':
+      return { result: 'valid', paidUntil: typeof body.paidUntil === 'string' ? body.paidUntil : null };
+    case 'refused':
+      return { result: 'refused', revoked: body.revoked === true };
+    case 'unreachable':
+      return { result: 'unreachable' };
+    default:
+      return null;
+  }
+}
+
 export async function registerRoutes(app: FastifyInstance, deps: RouteDeps): Promise<void> {
-  const { adapter, cache, presence, polling, configService, authService, onConfigured } = deps;
+  const { adapter, cache, presence, polling, configService, authService, licenseGate, onConfigured } = deps;
   const wsHeartbeatMs = deps.wsHeartbeatMs ?? WS_HEARTBEAT_MS;
 
   // ─── Auth middleware (preHandler) ─────────────────────────
@@ -150,6 +170,11 @@ export async function registerRoutes(app: FastifyInstance, deps: RouteDeps): Pro
     const token = extractToken(req);
     if (!authService.isValidToken(token)) {
       reply.code(401).send({ error: 'Cihaz eşleştirmesi gerekli', needsPair: true });
+      return;
+    }
+    // 401 değil: telefon 401'de eşleşmesini siler
+    if (licenseGate.isBlocked()) {
+      reply.code(402).send({ error: licenseGate.phoneMessage() });
       return;
     }
   });
@@ -243,6 +268,14 @@ export async function registerRoutes(app: FastifyInstance, deps: RouteDeps): Pro
     code: authService.forceRotateCode(),
     expiresAt: new Date(authService.getPairCodeExpiry()).toISOString(),
   }));
+
+  // ─── Lisans (localhost-only) ───────────────────────────────
+  app.post<{ Body: unknown }>('/api/license/report', async (req, reply) => {
+    const report = parseLicenseReport(req.body);
+    if (!report) return reply.code(400).send({ error: 'Lisans sonucu anlaşılamadı' });
+    await licenseGate.report(report);
+    return { phonesBlocked: licenseGate.isBlocked(), phonesCloseAt: licenseGate.phonesCloseAt() };
+  });
 
   // ─── Diagnostics (localhost-only) ──────────────────────────
   // Mac/PC admin'in "neden çalışmıyor" diye sorgulayabileceği özet endpoint.
@@ -696,16 +729,22 @@ export async function registerRoutes(app: FastifyInstance, deps: RouteDeps): Pro
 
       app.log.info('ws client connected');
 
+      // Abonelik engelinde bağlantı açık kalır (açılınca telefon kendisi öğrensin)
+      // ama giriş-çıkış gitmez.
+      const licenseMessage = () => (local ? null : licenseGate.phoneMessage());
+
       const onNew = (e: NewActivityEvent) => {
+        if (licenseMessage()) return;
         const individual = e.individual && withoutDisabilityCode(e.individual);
         socket.send(JSON.stringify({ type: 'newActivity', payload: { ...e, individual } }));
       };
       const onSnapshot = () => {
+        if (licenseMessage()) return;
         socket.send(JSON.stringify({ type: 'snapshotReady' }));
       };
 
       const sendStatus = (status: BryStatus = polling.getBryStatus()) => {
-        socket.send(JSON.stringify({ type: 'status', payload: status }));
+        socket.send(JSON.stringify({ type: 'status', payload: status, licenseMessage: licenseMessage() }));
       };
 
       polling.on('newActivity', onNew);

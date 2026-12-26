@@ -21,6 +21,7 @@ import { PresenceService } from './services/presence.js';
 import { PollingService } from './services/polling.js';
 import { ConfigService } from './services/config.js';
 import { AuthService } from './services/auth.js';
+import { LicenseGate } from './services/licenseGate.js';
 import { registerRoutes } from './routes/index.js';
 
 // ─── Config ─────────────────────────────────────────────────
@@ -141,6 +142,10 @@ const initialConfig = await configService.load();
 const authService = new AuthService(join(DATA_DIR, 'devices.json'));
 await authService.load();
 
+// LicenseGate: abonelik geçersizken telefonları kapatır. Bilgisayarı etkilemez.
+const licenseGate = new LicenseGate(join(DATA_DIR, 'license.json'));
+await licenseGate.load();
+
 // Adapter — config olmasa bile yaratılabilir, sadece kullanıma hazır olmaz
 const adapter = new InnovaBryAdapter({
   baseUrl: initialConfig?.baseUrl ?? '',
@@ -186,6 +191,7 @@ await registerRoutes(app, {
   polling,
   configService,
   authService,
+  licenseGate,
   onConfigured,
 });
 

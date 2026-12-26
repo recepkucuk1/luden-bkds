@@ -1,6 +1,6 @@
 # Abonelik bitince telefonların da kapanması: tasarım
 
-Tarih: 26 Aralık 2026. Durum: onay bekliyor, kod yazılmadı.
+Tarih: 26 Aralık 2026. Durum: onaylandı ve uygulandı, henüz yayınlanmadı.
 
 ## Sorun (denenerek doğrulandı)
 
@@ -57,8 +57,9 @@ doğrulanamadı. Bilgisayarın internet bağlantısını kontrol edin."
 
 Telefonun eşleşmesi silinmez, yeniden kod istenmez. 3 günlük sürede telefonda uyarı çıkmaz.
 
-**Bilgisayar**, bugünkü engel ekranına bir satır eklenir: "Telefonlar 29 Aralık Salı
-14.00'te kapanacak." ya da "Telefonlar da kapalı."
+**Bilgisayar**, bugünkü engel ekranına bir satır eklenir: "Bu durum sürerse eşli telefonlar
+29 Aralık Salı günü kapanacak." ya da "Eşli telefonlar da kapalı." Saat yazılmaz: telefonlar
+o andan sonraki ilk kontrolde kapanır, dakika sözü verilemez.
 
 Engel ekranı bilgisayarda Ayarlar dışındaki bütün sayfalara gelir. Ayarlar açık kalır,
 çünkü lisans oradan yenileniyor.
@@ -80,12 +81,13 @@ pencere → arka uç: "geçerli" | "geçersiz" | "ulaşılamadı"
 arka uç → license.json, telefonlara izin kararı
 ```
 
-Arka uçta tutulanlar: `refusedSince` (ilk "geçersiz"), `reason`, `paidUntil`, `lastOkAt`,
+Arka uçta tutulanlar: `refusedSince` (ilk "geçersiz"), `revoked`, `paidUntil`, `lastOkAt`,
 `lastCheckAt`. Lisans anahtarı ve kurum bilgisi buraya yazılmaz.
 
 - "geçerli": `refusedSince` silinir, `paidUntil` ve `lastOkAt` yenilenir.
 - "geçersiz": `refusedSince` boşsa şimdi yazılır.
-- "ulaşılamadı": yalnız `lastCheckAt` ilerler.
+- "ulaşılamadı": yalnız `lastCheckAt` ilerler. Sitenin tanınmayan cevabı da (hata sayfası)
+  buraya girer.
 - Kapanma anı: `refusedSince` + 3 gün (`REVOKED` ise beklemeden). `refusedSince` yoksa
   `paidUntil` ile `lastOkAt` + 24 saatin geç olanı + 3 gün. İkisi de yoksa kapanma yok.
 - Kapalı: `lastCheckAt` ≥ kapanma anı.
@@ -123,6 +125,7 @@ Pencere tarafı:
 | `backend/src/server.ts` | `licenseGate` kurulumu. |
 | `frontend/utils/license.ts` (yeni) | Sitenin cevabını "geçerli / geçersiz / ulaşılamadı" diye ayıran saf fonksiyon. Bilgisayar engeli de bunu kullanır. |
 | `frontend/composables/useLicense.ts` | Her kontrolden sonra arka uca bildirir. |
+| `frontend/composables/useLicenseCheck.ts` (yeni) | Kontrolün zamanlaması: açılışta, 5 dakikada bir, pencereye dönünce. |
 | `frontend/composables/useBkds.ts` | `402` ve durum mesajından "kapalı" bilgisini okur. |
 | `frontend/components/LicenseBlock.vue` | Telefon metni ve bilgisayardaki tarih satırı. |
 | `frontend/layouts/default.vue`, `frontend/pages/index.vue` | Engel ve kontrol sayfadan ortak iskelete taşınır. |
