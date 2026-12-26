@@ -2,6 +2,7 @@ import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import Fastify from 'fastify';
 import websocket from '@fastify/websocket';
 import { registerRoutes } from './index.js';
@@ -124,6 +125,158 @@ test('elle yenileme başarılı olunca kesinti uyarısı beklemeden kalkar', asy
   const deadline = Date.now() + 300; // sıradaki kendi denemesi 640ms sonra olurdu
   while (!polling.getBryStatus().online && Date.now() < deadline) await new Promise((r) => setTimeout(r, 5));
   assert.equal(polling.getBryStatus().online, true);
+});
+
+// ─── Yabancı siteler ────────────────────────────────────────
+// Kurum bilgisayarındaki tarayıcı da 127.0.0.1'den bağlanır; açtığı herhangi bir
+// site uygulamayla konuşabilmemeli. `inject` isteği 127.0.0.1'den gelmiş sayılır.
+
+const HOST = 'localhost:8787';
+const FOREIGN_ORIGINS = [
+  'https://ornek.com',
+  'http://ornek.com:8787',
+  'http://localhost.ornek.com',
+  'http://tauri.localhost.ornek.com',
+  'http://192.168.1.77:8787', // ağdaki başka bir cihaz
+  'null', // sandbox iframe, file://
+];
+
+/** WebSocket bağlantısı kurulabildi mi? Kurulamadıysa HTTP cevap kodu. */
+async function wsResult(app: any, headers: object, url = '/ws', remoteAddress = '127.0.0.1') {
+  try {
+    let result!: Promise<string | number>;
+    const ws = await app.injectWS(url, { socket: { remoteAddress }, headers }, {
+      onInit: (s: any) => {
+        result = new Promise((r) => {
+          s.once('message', () => r('açıldı'));
+          s.once('close', r);
+        });
+      },
+    });
+    const outcome = await result;
+    ws.terminate();
+    return outcome;
+  } catch (err: any) {
+    return Number(/response: (\d+)/.exec(err.message)?.[1]);
+  }
+}
+
+test('yabancı site bilgisayardaki uygulamadan veri okuyamaz', async (t) => {
+  const { app, bkds } = await setup(t);
+  for (const origin of FOREIGN_ORIGINS) {
+    for (const url of ['/api/snapshot', '/%61pi/snapshot', '/api/daily-report', '/healthz']) {
+      const res = await app.inject({ url, headers: { host: HOST, origin } });
+      assert.equal(res.statusCode, 403, `${origin} ${url}`);
+      assert.equal(res.headers['access-control-allow-origin'], undefined, `${origin} ${url}`);
+      assert.ok(!res.body.includes(bkds.individuals[0].full_name), `${origin} ${url}`);
+    }
+  }
+});
+
+test('yabancı site bilgisayardaki uygulamaya işlem yaptıramaz', async (t) => {
+  const { app } = await setup(t);
+  const code = async () => (await app.inject('/api/auth/pair-code')).json().code;
+  const before = await code();
+  for (const origin of FOREIGN_ORIGINS) {
+    const headers = { host: HOST, origin };
+    // Gövdesiz POST tarayıcıda ön istek olmadan gider
+    const post = await app.inject({ method: 'POST', url: '/api/auth/rotate-pair-code', headers });
+    assert.equal(post.statusCode, 403, origin);
+    const preflight = await app.inject({
+      method: 'OPTIONS',
+      url: '/api/setup/save',
+      headers: { ...headers, 'access-control-request-method': 'POST' },
+    });
+    assert.equal(preflight.statusCode, 403, origin);
+    assert.equal(preflight.headers['access-control-allow-origin'], undefined, origin);
+  }
+  assert.equal(await code(), before);
+});
+
+test('yabancı site canlı bağlantı kuramaz', async (t) => {
+  const { app } = await setup(t);
+  for (const origin of FOREIGN_ORIGINS) {
+    assert.equal(await wsResult(app, { host: HOST, origin }), 403, origin);
+  }
+});
+
+test('127.0.0.1e yönlendirilmiş yabancı alan adı reddedilir (DNS rebinding)', async (t) => {
+  const { app } = await setup(t);
+  for (const host of ['ornek.com:8787', 'localhost.ornek.com:8787', '127.0.0.1.ornek.com', 'kurum.local.ornek.com']) {
+    // Tarayıcı aynı kaynağa giden GET'te Origin göndermez
+    for (const headers of [{ host }, { host, origin: `http://${host}` }]) {
+      assert.equal((await app.inject({ url: '/api/snapshot', headers })).statusCode, 403, host);
+      assert.equal(await wsResult(app, headers), 403, host);
+    }
+  }
+});
+
+test('uygulamanın penceresi ve geliştirme sunucusu çalışmaya devam eder', async (t) => {
+  const { app } = await setup(t);
+  for (const origin of [
+    'tauri://localhost', // macOS penceresi
+    'http://tauri.localhost', // Windows penceresi
+    'https://tauri.localhost',
+    'http://localhost:3000', // geliştirme sunucusu
+    'http://localhost:3001',
+    'http://127.0.0.1:3000',
+    'http://localhost:8787', // bilgisayardaki tarayıcı
+    'http://127.0.0.1:8787',
+  ]) {
+    const headers = { host: HOST, origin };
+    const get = await app.inject({ url: '/api/snapshot', headers });
+    assert.equal(get.statusCode, 200, origin);
+    assert.equal(get.headers['access-control-allow-origin'], origin);
+
+    const post = await app.inject({ method: 'POST', url: '/api/auth/rotate-pair-code', headers });
+    assert.equal(post.statusCode, 200, origin);
+
+    const preflight = await app.inject({
+      method: 'OPTIONS',
+      url: '/api/setup/save',
+      headers: {
+        ...headers,
+        'access-control-request-method': 'POST',
+        'access-control-request-headers': 'content-type',
+      },
+    });
+    assert.equal(preflight.statusCode, 204, origin);
+    assert.equal(preflight.headers['access-control-allow-origin'], origin);
+    assert.equal(preflight.headers['access-control-allow-headers'], 'content-type');
+
+    assert.equal(await wsResult(app, headers), 'açıldı', origin);
+  }
+  // Fotoğraf (<img>) isteği penceredeyken bile Origin taşımaz
+  assert.equal((await app.inject({ url: '/api/snapshot', headers: { host: HOST } })).statusCode, 200);
+});
+
+test('telefon bilgisayarın IP adresi ya da yerel adıyla bağlanmaya devam eder', async (t) => {
+  const { app } = await setup(t);
+  // Eşleştirme jetonu diske yazar; geride dosya kalmasın
+  t.after(() => rmSync(join(tmpdir(), 'brytakip-test-yok.json'), { force: true }));
+  const remoteAddress = '192.168.1.50';
+  const { code } = (await app.inject('/api/auth/pair-code')).json();
+
+  for (const host of ['192.168.1.10:8787', '10.0.0.5:8788', '[fe80::1]:8787', 'kurum-mac.local:8787', 'desktop-ab12:8787']) {
+    const headers = { host, origin: `http://${host}` };
+    const pair = await app.inject({
+      method: 'POST', url: '/api/auth/pair', remoteAddress, headers, payload: { code },
+    });
+    assert.equal(pair.statusCode, 200, host);
+    const { token } = pair.json();
+
+    // Aynı kaynağa giden GET Origin taşımaz; taşısa da geçmeli
+    for (const h of [headers, { host }]) {
+      const res = await app.inject({
+        url: '/api/snapshot', remoteAddress, headers: { ...h, authorization: `Bearer ${token}` },
+      });
+      assert.equal(res.statusCode, 200, host);
+    }
+    assert.equal(await wsResult(app, headers, `/ws?token=${token}`, remoteAddress), 'açıldı', host);
+    // İzinli kaynak eşleştirmenin yerine geçmez
+    assert.equal((await app.inject({ url: '/api/snapshot', remoteAddress, headers })).statusCode, 401, host);
+    assert.equal(await wsResult(app, headers, '/ws', remoteAddress), 1008, host);
+  }
 });
 
 test('kişinin hareketleri istenen günden gelir', async (t) => {
