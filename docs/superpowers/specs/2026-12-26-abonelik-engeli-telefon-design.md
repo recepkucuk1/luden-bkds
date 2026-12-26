@@ -145,8 +145,10 @@ Pencere tarafı:
 
 ## Veli ekranı
 
-Uçları `/api` altında olduğu için aynı satırdan geçer ve telefonlarla birlikte kapanır.
-Velilere abonelikten söz edilmez; orada "Şu an bilgi alınamıyor" yazmalı.
+Ağdan bağlanan televizyon aynı denetimle telefonlarla birlikte kapatılabilir. Bilgisayara
+HDMI ile bağlı ekran yerel sayılır; onun için `/api/screen` ayrıca denetlemeli. Bu iki
+bağlantı veli ekranı işinde yapılır, burada yalnız ortak denetim hazırlanır. Velilere
+abonelikten söz edilmez; orada "Şu an bilgi alınamıyor" yazmalı.
 
 ## Kapsam dışı
 
