@@ -18,6 +18,8 @@
  *   GET  /api/auth/devices     → kayıtlı token sayısı (LOCALHOST-ONLY)
  *   POST /api/auth/revoke-all  → tüm token'ları iptal (LOCALHOST-ONLY)
  *
+ * Veli ekranı (girişteki televizyon) kendi izniyle çalışır: routes/screen.ts
+ *
  * Veri endpoint'leri (config + token gerekir):
  *   GET  /api/snapshot
  *   GET  /api/individuals/:uuid
@@ -43,7 +45,14 @@ import { calculateLessons } from '../services/lessons.js';
 import type { PollingService, NewActivityEvent, BryStatus } from '../services/polling.js';
 import type { ConfigService } from '../services/config.js';
 import type { AuthService } from '../services/auth.js';
+import { ScreenFeed } from '../services/screenFeed.js';
+import type { ScreenAccess } from '../services/screenAccess.js';
 import type { InnovaIndividual } from '../types/innova.js';
+import {
+  registerScreenRoutes,
+  SCREEN_LOCALHOST_ONLY_PATHS,
+  SCREEN_OWN_AUTH_PATHS,
+} from './screen.js';
 
 // Telefon bu süreden uzun sessizliği kopmuş bağlantı sayar
 // (frontend utils/connection.ts → WS_SILENCE_LIMIT_MS bunun 3 katı).
@@ -66,6 +75,8 @@ export interface RouteDeps {
   polling: PollingService;
   configService: ConfigService;
   authService: AuthService;
+  screenAccess: ScreenAccess;
+  screenPageVersion: string;
   // Config kaydedilince çağrılır — server.ts'in polling'i başlatması için
   onConfigured: () => void;
   wsHeartbeatMs?: number;
@@ -100,6 +111,7 @@ const PUBLIC_PATHS = new Set<string>([
   '/healthz',
   '/api/setup/status',
   '/api/auth/pair',
+  ...SCREEN_OWN_AUTH_PATHS,
 ]);
 
 const LOCALHOST_ONLY_PATHS = new Set<string>([
@@ -112,6 +124,7 @@ const LOCALHOST_ONLY_PATHS = new Set<string>([
   '/api/network/info',
   '/api/diagnostics',
   '/api/diagnostics/log',
+  ...SCREEN_LOCALHOST_ONLY_PATHS,
 ]);
 
 export async function registerRoutes(app: FastifyInstance, deps: RouteDeps): Promise<void> {
@@ -123,8 +136,11 @@ export async function registerRoutes(app: FastifyInstance, deps: RouteDeps): Pro
   // Static dosyalar (HTML/JS/CSS/images, /_nuxt/*, /pair sayfası vb.)
   // auth'suz erişilebilir olmalı — telefon önce uygulamayı yüklesin,
   // sonra middleware tarafında /pair'e yönlensin.
+  //
+  // Karar istekteki ham adrese göre değil, eşleşen rotaya (`routeOptions.url`) göre
+  // verilir: denetim ile yönlendirici aynı adrese bakmalı.
   app.addHook('preHandler', async (req, reply) => {
-    const url = req.url.split('?')[0];
+    const url = req.routeOptions.url ?? '';
 
     // WebSocket upgrade — preHandler'da socket henüz upgrade olmadan yakalanır.
     // /ws için ayrı handle ediyoruz (aşağıda websocket route içinde).
@@ -339,6 +355,17 @@ export async function registerRoutes(app: FastifyInstance, deps: RouteDeps): Pro
   app.post('/api/auth/revoke-all', async () => {
     await authService.revokeAll();
     return { ok: true };
+  });
+
+  // ─── Veli ekranı ──────────────────────────────────────────
+  const { screenAccess } = deps;
+  const isScreenActive = () => screenAccess.activeCount() > 0;
+  polling.setScreenActive(isScreenActive);
+  registerScreenRoutes(app, {
+    access: screenAccess,
+    feed: new ScreenFeed(presence, polling, isScreenActive),
+    pageVersion: deps.screenPageVersion,
+    isLocalhost,
   });
 
   // ─── Anasayfa snapshot ────────────────────────────────────

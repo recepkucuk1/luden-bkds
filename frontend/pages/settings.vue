@@ -188,7 +188,6 @@ const fetchDeviceCount = async () => {
 };
 
 const revokeAll = async () => {
-  if (!confirm('Eşleştirilmiş tüm telefonların erişimi kesilecek. Devam edilsin mi?')) return;
   try {
     await $fetch(`${backendUrl}/api/auth/revoke-all`, { method: 'POST' });
     await fetchDeviceCount();
@@ -651,9 +650,14 @@ const notInSecureContext = computed(() => {
               <button type="button" class="btn btn-quiet" :disabled="rotatingCode" @click="rotateCode">
                 {{ rotatingCode ? 'Yenileniyor...' : 'Kodu yenile' }}
               </button>
-              <button type="button" class="btn btn-danger" :disabled="!deviceCount" @click="revokeAll">
+              <ConfirmButton
+                question="Eşleştirilmiş tüm telefonların erişimi kesilecek."
+                confirm-label="Evet, iptal et"
+                :disabled="!deviceCount"
+                @confirm="revokeAll"
+              >
                 Tüm cihaz erişimini iptal et
-              </button>
+              </ConfirmButton>
             </div>
           </div>
         </section>
@@ -672,6 +676,20 @@ const notInSecureContext = computed(() => {
               </span>
               <span class="block text-sm text-muted">
                 Listeyi yalnız ilgilendiğin kişilerle sınırla. Diğer cihazlar etkilenmez.
+              </span>
+            </span>
+            <Icon name="chevron-right" :size="20" class="flex-none text-muted" />
+          </NuxtLink>
+        </section>
+
+        <!-- ── Veli ekranı (yalnız bilgisayarda) ── -->
+        <section v-if="auth.isLocalhost()">
+          <h2 class="section-title mb-2">Veli ekranı</h2>
+          <NuxtLink to="/veli-ekrani" class="card flex items-center gap-3 hover:bg-surface2">
+            <span class="flex-1 min-w-0">
+              <span class="block font-semibold">Girişteki televizyon</span>
+              <span class="block text-sm text-muted">
+                Veliler son giriş ve çıkışları televizyonda görür.
               </span>
             </span>
             <Icon name="chevron-right" :size="20" class="flex-none text-muted" />

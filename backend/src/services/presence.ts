@@ -29,6 +29,7 @@ export interface SnapshotPayload {
   presence: PresenceItem[];   // birey-bazlı durum (en son hareket önce)
   recentActivities: RecentActivityItem[];  // son N hareket (en yeni önce)
   manualMatchToday: number;   // o gün kaç kişi manuel eşleştirilmiş
+  missing: string[];          // o gün okunmuş ama kaydı ya da adı BKDS'den alınamayan kişiler (uuid)
   hourlyDistribution: number[]; // 24 eleman, her saatin (0-23 TR) toplam aktivite sayısı
 }
 
@@ -157,6 +158,7 @@ export class PresenceService {
 
     // 3. Her bireyin aktivitelerini al (bugün vs geçmiş için ayrı cache)
     const activitiesMap = new Map<string, InnovaActivity[]>();
+    const missing = new Set(uuids.filter((uuid) => !individuals.has(uuid)));
     await Promise.all(
       uuids.map(async (uuid) => {
         try {
@@ -166,6 +168,7 @@ export class PresenceService {
           activitiesMap.set(uuid, acts);
         } catch {
           activitiesMap.set(uuid, []);
+          missing.add(uuid);
         }
       }),
     );
@@ -252,6 +255,7 @@ export class PresenceService {
       presence,
       recentActivities,
       manualMatchToday,
+      missing: [...missing],
       hourlyDistribution,
     };
   }

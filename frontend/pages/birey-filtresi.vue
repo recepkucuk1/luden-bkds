@@ -62,11 +62,6 @@ function selectAllVisible() {
   const next = new Set([...filter.selectedUuids.value, ...visible]);
   filter.setAll(Array.from(next));
 }
-
-function clearAll() {
-  if (!confirm('Tüm seçimler temizlenecek (filtre kapanır, herkes görünür). Devam?')) return;
-  filter.clear();
-}
 </script>
 
 <template>
@@ -103,9 +98,14 @@ function clearAll() {
         <button type="button" class="btn btn-quiet" @click="selectAllVisible">
           Görünenleri ekle ({{ filteredList.length }})
         </button>
-        <button type="button" :disabled="!filter.isEnabled.value" class="btn btn-danger" @click="clearAll">
+        <ConfirmButton
+          question="Tüm seçimler temizlenecek: filtre kapanır, herkes görünür."
+          confirm-label="Evet, temizle"
+          :disabled="!filter.isEnabled.value"
+          @confirm="filter.clear()"
+        >
           Tümünü temizle
-        </button>
+        </ConfirmButton>
       </div>
 
       <SkeletonRows v-if="pending" :rows="6" />

@@ -18,14 +18,11 @@
  * Pair-code disk'te değil bellekte tutulur (kısa ömürlü). Token'lar persistent.
  */
 
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { dirname } from 'node:path';
-
-const PAIR_CODE_TTL_MS = 10 * 60 * 1000; // 10 dakika
-// Yanlış denemede kod hemen dönmesin — typo'ya tolerans. N yanlıştan sonra döner.
-const MAX_WRONG_ATTEMPTS = 5;
+import { PairCode } from './pairCode.js';
 
 interface DeviceToken {
   token: string;
@@ -38,9 +35,7 @@ interface DevicesFile {
 }
 
 export class AuthService {
-  private currentCode: string | null = null;
-  private currentCodeExpiresAt = 0;
-  private wrongAttempts = 0;
+  private code = new PairCode();
   private tokens = new Set<string>();
 
   constructor(private storagePath: string) {}
@@ -56,57 +51,25 @@ export class AuthService {
     }
   }
 
-  /**
-   * Aktif pair-code'u döner. Süresi dolduysa yenisini üretir.
-   * 6 haneli numerik (telefondan girmesi kolay).
-   */
+  /** Aktif kod; süresi dolduysa yenisini üretir. */
   getCurrentPairCode(): string {
-    if (!this.currentCode || Date.now() > this.currentCodeExpiresAt) {
-      this.rotateCode();
-    }
-    return this.currentCode!;
+    return this.code.current();
   }
 
   getPairCodeExpiry(): number {
-    return this.currentCodeExpiresAt;
+    return this.code.expiresAt();
   }
 
   /**
    * Mac admin manuel "Kodu yenile" tıklayınca çağrılır.
    */
   forceRotateCode(): string {
-    this.rotateCode();
-    return this.currentCode!;
+    return this.code.rotate();
   }
 
-  private rotateCode(): void {
-    this.currentCode = generateNumericCode(6);
-    this.currentCodeExpiresAt = Date.now() + PAIR_CODE_TTL_MS;
-    this.wrongAttempts = 0;
-  }
-
-  /**
-   * Kodu doğrula. Geçerliyse yeni token üret ve dön.
-   *
-   * Tasarım kararları:
-   *  - Başarılı eşleştirmede kod DÖNMEZ → aynı kod 10dk içinde birden çok cihaz
-   *    için kullanılabilir (kurum sahibi 3 telefonu eşleştirirken yenisini okumaz)
-   *  - Yanlış denemede hemen dönmez, MAX_WRONG_ATTEMPTS sonra döner (typo toleransı)
-   *  - LAN brute-force pratik değil (5 deneme/10dk × 1M kombinasyon = 19 yıl)
-   */
+  /** Kodu doğrula. Geçerliyse yeni token üret ve dön. */
   verifyCodeAndIssueToken(code: string): string | null {
-    if (!this.currentCode || Date.now() > this.currentCodeExpiresAt) return null;
-
-    if (code.trim() !== this.currentCode) {
-      this.wrongAttempts++;
-      if (this.wrongAttempts >= MAX_WRONG_ATTEMPTS) {
-        this.rotateCode();
-      }
-      return null;
-    }
-
-    // Doğru kod → token üret. Kod aynı kalır (multi-device pairing window açık).
-    this.wrongAttempts = 0;
+    if (!this.code.verify(code)) return null;
     const token = randomUUID();
     this.tokens.add(token);
     void this.persist();
@@ -144,12 +107,4 @@ export class AuthService {
     };
     await writeFile(this.storagePath, JSON.stringify(data, null, 2), 'utf-8');
   }
-}
-
-function generateNumericCode(length: number): string {
-  // crypto.randomBytes ile bias-azaltılmış numerik kod
-  const buf = randomBytes(length);
-  let out = '';
-  for (let i = 0; i < length; i++) out += (buf[i] % 10).toString();
-  return out;
 }

@@ -19,6 +19,7 @@
  * Hata toleransı (exponential backoff):
  *  BRY ulaşılamaz duruma düşerse 5s'de bir denemek yerine 5s → 10s → 20s → ...
  *  şeklinde geriye çekilir (max 5 dakika). İlk başarıda interval normal'e döner.
+ *  Veli ekranı açıkken en çok 30 sn beklenir (retryDelay).
  *  Bu sayede BRY 30 dakika düşmüş olsa bile saatlik istek sayısı 1000 değil ~12 olur.
  */
 
@@ -30,26 +31,44 @@ import type { InnovaActivity, InnovaIndividual } from '../types/innova.js';
 const DEFAULT_INTERVAL_MS = 5000;  // 5 saniye (mesai saatleri)
 const OFFHOURS_INTERVAL_MS = 60_000; // 1 dakika (gece + pazar)
 const MAX_BACKOFF_MS = 5 * 60 * 1000; // 5 dakika
+const SCREEN_MAX_BACKOFF_MS = 30_000;
 // Tek bir takılma ekranı kırmızıya çevirmesin; üst üste ikinci hata kesintidir.
 const OFFLINE_AFTER_ERRORS = 2;
 
 /**
- * Şu an "mesai dışı" mı? (TR saati) — gece 22:00–06:59 arası veya Pazar.
- * Bu saatlerde kurum kapalı; 5sn yerine 1dk'da bir yoklayarak hem BRY
- * sunucusunu hem belleği yorma. İlk mesai saatinde otomatik 5sn'ye döner.
+ * Bir sonraki yoklamaya ne kadar var? Gece (TR 22:00–06:59) ve pazar günü kurum
+ * kapalıdır; 5 sn yerine 1 dk'da bir yoklayarak BRY sunucusunu ve belleği yorma.
+ * Pazar gündüz veli ekranı açıksa kurum çalışıyordur: normal hızda devam.
  */
-function isOffHours(now: Date = new Date()): boolean {
+export function pollDelay(
+  now: Date,
+  screenActive: boolean,
+  normalMs: number,
+  offHoursMs: number,
+): number {
   const trHour = Number(
-    new Intl.DateTimeFormat('en-GB', {
-      timeZone: 'Europe/Istanbul', hour: '2-digit', hour12: false,
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Europe/Istanbul', hour: '2-digit', hourCycle: 'h23',
     }).format(now),
   );
   const trWeekday = new Intl.DateTimeFormat('en-US', {
     timeZone: 'Europe/Istanbul', weekday: 'short',
   }).format(now); // "Sun", "Mon", ...
   const isNight = trHour >= 22 || trHour < 7;
-  const isSunday = trWeekday === 'Sun';
-  return isNight || isSunday;
+  const isQuietSunday = trWeekday === 'Sun' && !screenActive;
+  return isNight || isQuietSunday ? offHoursMs : normalMs;
+}
+
+/**
+ * Üst üste `errors` hatadan sonra ne kadar beklenir: 10 sn, 20 sn, 40 sn, ... 5 dk.
+ * Veli ekranı açıkken en çok 30 sn: BKDS düzelince girişteki ekran dakikalarca
+ * "bilgi alınamıyor" demesin.
+ */
+export function retryDelay(errors: number, screenActive: boolean, normalMs: number): number {
+  return Math.min(
+    normalMs * Math.pow(2, errors),
+    screenActive ? SCREEN_MAX_BACKOFF_MS : MAX_BACKOFF_MS,
+  );
 }
 
 // EventEmitter default 10 listener uyarısı verir. Birden fazla telefon WS'ye bağlanınca
@@ -96,6 +115,7 @@ export class PollingService extends EventEmitter {
   private lastErrorMessage: string | null = null;
   private totalPolls = 0;
   private totalErrors = 0;
+  private isScreenActive: () => boolean = () => false;
 
   constructor(
     private adapter: InnovaBryAdapter,
@@ -120,7 +140,29 @@ export class PollingService extends EventEmitter {
    * Backoff bunun üzerine biner (hata varsa daha da yavaşlar).
    */
   private effectiveIntervalMs(): number {
-    return isOffHours() ? this.offHoursIntervalMs : this.intervalMs;
+    return pollDelay(new Date(), this.isScreenActive(), this.intervalMs, this.offHoursIntervalMs);
+  }
+
+  /** Veli ekranı şu an açık mı? Her yoklamadan sonra sorulur. */
+  setScreenActive(isActive: () => boolean): void {
+    this.isScreenActive = isActive;
+  }
+
+  /** Şu anki duruma göre iki yoklama arası: kesintide seyrekleşir. */
+  private nextDelayMs(): number {
+    return this.consecutiveErrors > 0
+      ? retryDelay(this.consecutiveErrors, this.isScreenActive(), this.intervalMs)
+      : this.effectiveIntervalMs();
+  }
+
+  /**
+   * Sıradaki yoklama gereğinden uzaktaysa hemen yap. Ekran yeni açıldığında olur:
+   * bekleme, ekran kapalıyken pazar (1 dk) ya da kesinti (5 dk) hızına göre kurulmuştur.
+   */
+  hurry(): void {
+    if (!this.running || !this.timer || this.currentDelayMs <= this.nextDelayMs()) return;
+    clearTimeout(this.timer);
+    this.scheduleNextPoll(0);
   }
 
   stop(): void {
@@ -178,7 +220,6 @@ export class PollingService extends EventEmitter {
         .then(() => {
           // Başarı: sayaçları sıfırla, normal interval'a dön (mesai/gece duyarlı)
           this.consecutiveErrors = 0;
-          this.currentDelayMs = this.effectiveIntervalMs();
           this.lastSuccessAt = new Date();
           this.totalPolls++;
         })
@@ -189,16 +230,10 @@ export class PollingService extends EventEmitter {
           this.lastErrorAt = new Date();
           this.lastErrorMessage = err?.message ?? String(err);
           this.emit('error', err);
-
-          // Exponential backoff: 5s × 2^(n-1), max MAX_BACKOFF_MS
-          // 1.hata: 10s, 2.hata: 20s, 3.hata: 40s, ..., max 5dk
-          this.currentDelayMs = Math.min(
-            this.intervalMs * Math.pow(2, this.consecutiveErrors),
-            MAX_BACKOFF_MS,
-          );
         })
         .finally(() => {
           if (!this.running) return;
+          this.currentDelayMs = this.nextDelayMs();
           this.scheduleNextPoll(this.currentDelayMs);
           // Sıradaki deneme zamanlandıktan sonra haber ver ki dinleyen retryNow diyebilsin
           const status = this.getBryStatus();

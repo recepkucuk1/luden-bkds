@@ -129,3 +129,19 @@ test('bugün içeride olanın dersi aylık ekranlarda da şu ana kadar sayılır
     assert.deepEqual(row(staff.uuid, '2026-12-23'), [390, null, null]); // personele ders yok
   });
 });
+
+test('kaydı ya da adı alınamayan kişiler sessizce kaybolmaz', async (t) => {
+  const bkds = await startFakeBkds({ people: 4 });
+  t.after(() => bkds.close());
+  const adapter = new InnovaBryAdapter({ baseUrl: bkds.url, username: 'u', password: 'p' });
+  const [a, b] = bkds.individuals.map((p) => p.uuid);
+  const fail = async () => { throw new Error('bakım'); };
+  const { getIndividual, getIndividualActivities } = adapter;
+  adapter.getIndividual = (uuid) => (uuid === a ? fail() : getIndividual.call(adapter, uuid));
+  adapter.getIndividualActivities = (uuid, opts) =>
+    uuid === b ? fail() : getIndividualActivities.call(adapter, uuid, opts);
+
+  const snap = await new PresenceService(adapter, new CacheService(adapter)).getSnapshot();
+  assert.deepEqual([...snap.missing].sort(), [a, b].sort());
+  assert.equal(snap.presence.length, 2);
+});

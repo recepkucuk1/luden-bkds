@@ -10,6 +10,7 @@ import { CacheService } from '../services/cache.js';
 import { PresenceService } from '../services/presence.js';
 import { PollingService } from '../services/polling.js';
 import { AuthService } from '../services/auth.js';
+import { ScreenAccess } from '../services/screenAccess.js';
 import { startFakeBkds } from '../test-support/fake-bkds.js';
 
 async function setup(t: TestContext, wsHeartbeatMs?: number) {
@@ -28,6 +29,8 @@ async function setup(t: TestContext, wsHeartbeatMs?: number) {
     // Gerçek ConfigService macOS Keychain'e dokunur; test ona hiç yaklaşmasın
     configService: { isConfigured: () => true } as any,
     authService: new AuthService(join(tmpdir(), 'brytakip-test-yok.json')),
+    screenAccess: new ScreenAccess(join(tmpdir(), 'brytakip-test-ekran-yok.json')),
+    screenPageVersion: 'test',
     onConfigured: () => {},
     wsHeartbeatMs,
   });
@@ -161,4 +164,20 @@ test('geçmiş günde tek okuması olana günlük rapor ders yazmaz', async (t) 
   const csv = (await app.inject(`/api/daily-report?date=${yesterday}`)).body;
   const row = csv.split('\n').find((r) => r.includes(',09:00,'))!;
   assert.deepEqual(row.split(',').slice(4, 8), ['09:00', '', '0', '0']); // giriş, çıkış, süre, ders
+});
+
+test('adresi kodlayarak yazmak izin denetimini aşmaz', async (t) => {
+  const { app } = await setup(t);
+  const remoteAddress = '192.168.1.55'; // eşleştirilmemiş cihaz
+  for (const url of ['/api/snapshot', '/%61pi/snapshot', '/%61pi/daily-report', '/ap%69/individuals-catalog?days=1']) {
+    assert.equal((await app.inject({ url, remoteAddress })).statusCode, 401, url);
+  }
+  for (const url of ['/api/auth/pair-code', '/%61pi/auth/pair-code', '/api/%61uth/pair-code', '/%61pi/diagnostics']) {
+    assert.equal((await app.inject({ url, remoteAddress })).statusCode, 403, url);
+  }
+  const save = await app.inject({
+    method: 'POST', url: '/%61pi/setup/save', remoteAddress,
+    payload: { baseUrl: 'http://x', username: 'u', password: 'p' },
+  });
+  assert.equal(save.statusCode, 403);
 });

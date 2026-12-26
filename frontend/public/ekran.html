@@ -1,0 +1,369 @@
+<!doctype html>
+<!--
+  Veli ekranı: kurum girişindeki televizyon. Adresi /ekran (backend/src/server.ts).
+
+  Uygulamadan bağımsız tek dosyadır ve bilerek eski usul yazılmıştır (ES5,
+  XMLHttpRequest): televizyon kutularındaki eski tarayıcılarda da açılsın.
+  Listenin kuralları burada değil: backend/src/services/screenFeed.ts
+-->
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Giriş ve çıkışlar</title>
+<link rel="icon" type="image/png" href="/icons/icon-192.png">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  /* Her ölçü ekranla birlikte büyür: 1rem, kısa kenarın %2,2'si */
+  html { font-size: 2.2vmin; height: 100%; }
+  body {
+    height: 100%; overflow: hidden; background: #0b0f26; color: #eceefb;
+    font-family: "Hanken Grotesk", Roboto, "Segoe UI", -apple-system, "Helvetica Neue", Arial, sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  body.full { cursor: none; }
+  .view { display: none; height: 100%; }
+  body[data-view="list"] #list, body[data-view="pair"] #pair, body[data-view="message"] #message { display: flex; }
+
+  #list { flex-direction: column; padding: 2rem 2.4rem 1.6rem; }
+  header { flex: none; display: flex; align-items: center; justify-content: space-between; height: 3.6rem; }
+  h1 { font-size: 2rem; font-weight: 600; }
+  #clock { font-size: 3.2rem; font-weight: 700; }
+  .main { flex: 1 1 0; min-height: 0; display: flex; margin: 1.4rem 0; }
+
+  #card {
+    flex: 1.15 1 0; min-width: 0; margin-right: 2.4rem; padding: 2.4rem 2.6rem; border-radius: 1.4rem;
+    background: #1f35e0; color: #fff; display: flex; flex-direction: column; justify-content: space-between;
+  }
+  #card.idle { background: #151a38; color: #eceefb; justify-content: center; }
+  #card.idle .read, #card:not(.idle) .hint { display: none; }
+  #card .label { font-size: 2.6rem; font-weight: 600; color: #dde3ff; display: flex; align-items: center; }
+  #card .label svg { width: 3rem; height: 3rem; margin-right: 1rem; }
+  #card .name { font-size: 6.2rem; font-weight: 700; line-height: 1.15; }
+  #card .when { font-size: 3.6rem; font-weight: 600; }
+  #card .hint { font-size: 3.4rem; font-weight: 600; line-height: 1.3; }
+
+  /* Maskeli ad: baş ve son harfler hep görünür, yer darsa yalnız noktalar kısalır */
+  .name { display: flex; align-items: center; min-width: 0; white-space: nowrap; }
+  .name b { flex: none; font-weight: inherit; }
+  .name i { flex: 0 1 auto; min-width: 0; overflow: hidden; margin: 0 .16em; font-style: normal; font-size: .34em; opacity: .6; }
+  .name.plain b { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+
+  #rows { flex: 1 1 0; min-width: 0; list-style: none; }
+  #rows li {
+    height: 12.5%; display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid #1f2548; font-size: 2rem; font-weight: 600;
+  }
+  #rows .when { flex: none; margin-left: 1.4rem; font-weight: 500; color: #a8afd3; }
+  #rows .entry .when { color: #b8c2ff; }
+  #rows .none { height: auto; border: 0; font-size: 2rem; font-weight: 500; color: #a8afd3; }
+
+  footer { flex: none; font-size: 2rem; line-height: 1.35; }
+
+  #pair, #message { flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 3rem; }
+  #pair h2, #message h2 { font-size: 4rem; line-height: 1.2; margin-bottom: 1.4rem; }
+  #pair p, #message p { max-width: 44rem; font-size: 2rem; line-height: 1.45; color: #a8afd3; }
+  #code {
+    width: 24rem; height: 7rem; margin: 2.4rem 0 1.4rem; padding-left: .3em; border: .25rem solid #8393ff; border-radius: 1rem;
+    background: #151a38; color: #fff; font: inherit; font-size: 4rem; font-weight: 700; text-align: center; letter-spacing: .3em;
+  }
+  #code:focus { outline: .25rem solid #fff; }
+  #code::placeholder { color: #3a4170; opacity: 1; }
+  #pair #error { min-height: 1.45em; color: #ffb4ab; }
+
+  #fullscreen {
+    display: none; position: absolute; right: 2.4rem; bottom: 1.6rem; min-height: 44px; padding: 0 1.2rem; border: 0;
+    border-radius: .8rem; background: #262d58; color: #eceefb; font: inherit; font-size: 1.5rem; cursor: pointer;
+  }
+  body.can-full #fullscreen { display: block; }
+  body.can-full footer { padding-right: 13rem; }
+  body.full #fullscreen { display: none; }
+  body.full footer { padding-right: 0; }
+
+  /* 4:3 tablet: genişlik az, büyük ad sığsın */
+  @media (max-aspect-ratio: 3/2) {
+    #card .name { font-size: 4.4rem; }
+    #card { padding: 2rem; margin-right: 2rem; }
+  }
+  @media (orientation: portrait) {
+    .main { flex-direction: column; }
+    #card { flex: 0 0 34%; margin: 0 0 1.6rem; }
+    #card .name { font-size: 5.4rem; }
+  }
+</style>
+</head>
+<body data-view="message">
+
+<div id="list" class="view">
+  <header><h1>Giriş ve çıkışlar</h1><span id="clock"></span></header>
+  <div class="main">
+    <div id="card" class="idle">
+      <p class="read label">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+        Okundu
+      </p>
+      <p class="read name" id="card-name"></p>
+      <p class="read when" id="card-when"></p>
+      <p class="hint">Kameraya bakın, adınız burada görünecek.</p>
+    </div>
+    <ul id="rows"></ul>
+  </div>
+  <footer>Çocuğunuzun adı çıkmadıysa kameraya tekrar baksın ya da danışmaya haber verin.</footer>
+  <button id="fullscreen" type="button">Tam ekran</button>
+</div>
+
+<div id="pair" class="view">
+  <h2>Veli ekranı</h2>
+  <p>Bilgisayardaki BRY Takip uygulamasında Ayarlar, Veli ekranı bölümünde yazan 6 haneli kodu girin.</p>
+  <input id="code" type="tel" inputmode="numeric" maxlength="6" autocomplete="off" aria-label="6 haneli kod" placeholder="000000">
+  <p id="error" role="alert"></p>
+</div>
+
+<div id="message" class="view">
+  <h2 id="message-title">Bağlanıyor</h2>
+  <p id="message-text"></p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var ASK_MS = 2000;          // liste bu aralıkla istenir
+  var ASK_CLOSED_MS = 5000;   // ekran kapalıyken
+  var LOST_MS = 10000;        // bu kadar süredir bilgi yoksa liste kaldırılır
+  var SHOW_MS = 4000;         // büyük kartta bir kişi en az bu kadar durur
+  var SHOW_BUSY_MS = 2000;    // bekleyen 3'ten fazlaysa
+  var CARD_MINUTES = 10;      // bundan eski okuma büyük kartta kalmaz
+  var LIST_ROWS = 8;
+  var TOKEN_KEY = 'brytakip-ekran';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var body = document.body;
+
+  // ─── İzin ───────────────────────────────────────────────
+  var token = null;
+  try { token = localStorage.getItem(TOKEN_KEY); } catch (e) {}
+  function setToken(value) {
+    token = value;
+    try {
+      if (value) localStorage.setItem(TOKEN_KEY, value);
+      else localStorage.removeItem(TOKEN_KEY);
+    } catch (e) { /* saklanamazsa kapatılana kadar bellekte kalır */ }
+  }
+
+  function request(method, url, data, done) {
+    var xhr = new XMLHttpRequest();
+    xhr.open(method, url, true);
+    xhr.timeout = 8000;
+    if (token) xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+    if (data) xhr.setRequestHeader('Content-Type', 'application/json');
+    xhr.onloadend = function () {
+      var answer = null;
+      try { answer = JSON.parse(xhr.responseText); } catch (e) {}
+      done(xhr.status, answer);
+    };
+    xhr.send(data ? JSON.stringify(data) : null);
+  }
+
+  // ─── Görünümler ─────────────────────────────────────────
+  function show(view) {
+    if (body.getAttribute('data-view') === view) return;
+    body.setAttribute('data-view', view);
+    if (view === 'pair') { $('code').value = ''; $('error').textContent = ''; $('code').focus(); }
+  }
+  function showMessage(title, text) {
+    $('message-title').textContent = title;
+    $('message-text').textContent = text;
+    show('message');
+  }
+
+  /** "AYŞ****KAN" → AYŞ ●●●● KAN; nokta sayısı yıldız sayısıdır. */
+  function fillName(el, value) {
+    var name = String(value || '');
+    el.innerHTML = '';
+    el.className = el.className.replace(/ ?plain/, '') + (name.indexOf('*') < 0 ? ' plain' : '');
+    var parts = name.match(/\*+|[^*]+/g) || [];
+    for (var i = 0; i < parts.length; i++) {
+      var hidden = parts[i].charAt(0) === '*';
+      var part = document.createElement(hidden ? 'i' : 'b');
+      part.textContent = hidden ? parts[i].replace(/\*/g, '●') : parts[i];
+      el.appendChild(part);
+    }
+  }
+  function direction(row) {
+    return row.type === 'entry' ? 'Giriş' : row.type === 'exit' ? 'Çıkış' : '';
+  }
+
+  // ─── Liste ve büyük kart ────────────────────────────────
+  var rows = [];
+  var known = null;     // daha önce gelen okumalar; null: ilk liste
+  var waiting = [];     // büyük kartta sırasını bekleyenler (okuma numarası)
+  var current = null;   // büyük karttaki okumanın numarası
+  var currentSince = 0;
+  var drawn = '';
+
+  function findRow(id) {
+    for (var i = 0; i < rows.length; i++) if (rows[i].id === id) return rows[i];
+    return null;
+  }
+  /** Büyük kartta durabilir mi: hâlâ listede ve yeni. */
+  function cardRow(id) {
+    var row = id === null ? null : findRow(id);
+    return row && row.minutesAgo < CARD_MINUTES ? row : null;
+  }
+
+  function takeRows(next) {
+    var seen = {};
+    rows = next;
+    for (var i = rows.length - 1; i >= 0; i--) { // eskiden yeniye
+      seen[rows[i].id] = true;
+      if (known && !known[rows[i].id]) waiting.push(rows[i].id);
+    }
+    // Sayfa yeni açıldıysa sıraya sokma, son okunanı göster
+    if (!known && rows.length) { current = rows[0].id; currentSince = Date.now(); }
+    known = seen;
+  }
+
+  function step() {
+    var stay = waiting.length > 3 ? SHOW_BUSY_MS : SHOW_MS;
+    if (!cardRow(current)) current = null;
+    while (waiting.length && (current === null || Date.now() - currentSince >= stay)) {
+      var id = waiting.shift();
+      if (!cardRow(id)) continue;
+      current = id;
+      currentSince = Date.now();
+      break;
+    }
+    draw();
+  }
+
+  function draw() {
+    var row = cardRow(current);
+    var others = [];
+    for (var i = 0; i < rows.length && others.length < LIST_ROWS; i++) {
+      if (!row || rows[i].id !== row.id) others.push(rows[i]);
+    }
+    var signature = JSON.stringify([row, others]);
+    if (signature === drawn) return;
+    drawn = signature;
+
+    $('card').className = row ? '' : 'idle';
+    if (row) {
+      fillName($('card-name'), row.name);
+      $('card-when').textContent = (row.type ? direction(row) + ', ' : '') + row.time;
+    }
+
+    var list = $('rows');
+    list.innerHTML = '';
+    for (var j = 0; j < others.length; j++) {
+      var li = document.createElement('li');
+      li.className = others[j].type || '';
+      var name = document.createElement('span');
+      name.className = 'name';
+      fillName(name, others[j].name);
+      var when = document.createElement('span');
+      when.className = 'when';
+      when.textContent = (direction(others[j]) || 'Okundu') + ' ' + others[j].time;
+      li.appendChild(name);
+      li.appendChild(when);
+      list.appendChild(li);
+    }
+    if (!row && !others.length) {
+      var none = document.createElement('li');
+      none.className = 'none';
+      none.textContent = 'Son yarım saatte okunan olmadı.';
+      list.appendChild(none);
+    }
+  }
+
+  // ─── Döngü ──────────────────────────────────────────────
+  var version = null;
+  var lastGood = Date.now();
+
+  function ask() {
+    request('GET', '/api/screen', null, function (status, answer) {
+      var next = ASK_MS;
+      // Ekran haftalarca açık kalır: beklenmedik tek bir cevap döngüyü durdurmasın
+      try { next = take(status, answer); } catch (e) { if (window.console) console.error(e); }
+      if (next) setTimeout(ask, next);
+    });
+  }
+
+  /** Cevabı işler; sıradaki isteğe kaç ms kaldığını döner, 0 ise yeni istek yapılmaz. */
+  function take(status, answer) {
+    if (status === 401) { setToken(null); show('pair'); return 0; } // kod girilince sürer
+    if (status === 403 && answer && answer.disabled) { showClosed(); return ASK_CLOSED_MS; }
+    if (status !== 200 || !answer) return ASK_MS;
+    // Uygulama güncellendi: sayfanın yenisini al
+    if (version && version !== answer.version) { location.reload(); return 0; }
+    version = answer.version;
+    if (answer.ok) {
+      $('clock').textContent = answer.clock;
+      takeRows(answer.rows);
+      step();
+      show('list');
+      lastGood = Date.now();
+    } else if (known) {
+      showLost(); // BKDS kesildi; liste hiç gelmediyse "Bağlanıyor" yazısı kalır
+    }
+    return ASK_MS;
+  }
+
+  function showLost() {
+    showMessage('Şu an bilgi alınamıyor', 'Çocuğunuzun okunup okunmadığını danışmaya sorabilirsiniz.');
+  }
+  function showClosed() {
+    rows = []; waiting = []; known = null; current = null;
+    lastGood = Date.now();
+    showMessage('Veli ekranı kapalı', 'Açmak için bilgisayardaki BRY Takip uygulamasında Ayarlar, Veli ekranı bölümüne girin.');
+  }
+
+  setInterval(function () {
+    var view = body.getAttribute('data-view');
+    if (view === 'list') step();
+    if (view !== 'pair' && Date.now() - lastGood > LOST_MS) showLost();
+  }, 500);
+
+  // ─── Kod girme ──────────────────────────────────────────
+  var sending = false;
+  $('code').oninput = function () {
+    var code = this.value.replace(/\D/g, '').slice(0, 6);
+    if (code !== this.value) this.value = code;
+    if (code.length < 6 || sending) return;
+    sending = true;
+    $('error').textContent = '';
+    request('POST', '/api/screen/pair', { code: code }, function (status, answer) {
+      sending = false;
+      if (status === 200 && answer && answer.token) {
+        setToken(answer.token);
+        lastGood = Date.now();
+        showMessage('Bağlanıyor', '');
+        ask();
+        return;
+      }
+      if (status === 403) { showClosed(); ask(); return; }
+      $('code').value = '';
+      $('error').textContent = status === 401
+        ? 'Kod yanlış ya da süresi dolmuş. Bilgisayardaki kodu yeniden kontrol edin.'
+        : 'Bilgisayara ulaşılamadı. Aynı ağda olduğunuzdan emin olup yeniden deneyin.';
+    });
+  };
+
+  // ─── Tam ekran ──────────────────────────────────────────
+  var root = document.documentElement;
+  var goFull = root.requestFullscreen || root.webkitRequestFullscreen;
+  function onFull() {
+    var full = document.fullscreenElement || document.webkitFullscreenElement;
+    body.className = (goFull ? 'can-full' : '') + (full ? ' full' : '');
+  }
+  document.addEventListener('fullscreenchange', onFull);
+  document.addEventListener('webkitfullscreenchange', onFull);
+  $('fullscreen').onclick = function () { goFull.call(root); };
+  onFull();
+
+  ask();
+})();
+</script>
+</body>
+</html>
