@@ -678,6 +678,20 @@ const notInSecureContext = computed(() => {
           </NuxtLink>
         </section>
 
+        <!-- ── Veli ekranı (yalnız bilgisayarda) ── -->
+        <section v-if="auth.isLocalhost()">
+          <h2 class="section-title mb-2">Veli ekranı</h2>
+          <NuxtLink to="/veli-ekrani" class="card flex items-center gap-3 hover:bg-surface2">
+            <span class="flex-1 min-w-0">
+              <span class="block font-semibold">Girişteki televizyon</span>
+              <span class="block text-sm text-muted">
+                Veliler son giriş ve çıkışları televizyonda görür.
+              </span>
+            </span>
+            <Icon name="chevron-right" :size="20" class="flex-none text-muted" />
+          </NuxtLink>
+        </section>
+
         <!-- ── Görünüm ── -->
         <section>
           <h2 class="section-title mb-2">Görünüm</h2>

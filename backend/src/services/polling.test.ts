@@ -2,7 +2,7 @@ import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { InnovaBryAdapter } from '../adapters/innova.js';
 import { CacheService } from './cache.js';
-import { PollingService, type BryStatus, type NewActivityEvent } from './polling.js';
+import { PollingService, pollDelay, retryDelay, type BryStatus, type NewActivityEvent } from './polling.js';
 import { startFakeBkds } from '../test-support/fake-bkds.js';
 
 async function setup(t: TestContext, people: number, intervalMs = 20) {
@@ -83,4 +83,23 @@ test('kesintide retryNow uzun beklemeyi atlar', async (t) => {
   polling.retryNow();
   assert.equal((await up).online, true);
   assert.ok(Date.now() - startedAt < 1000, 'bekleme atlanmadı');
+});
+
+test('pazar gündüz yalnız veli ekranı açıkken sık yoklanır, gece hiçbir zaman', () => {
+  const delay = (iso: string, screenActive: boolean) => pollDelay(new Date(iso), screenActive, 5, 60);
+  const [friday, sunday] = ['2026-12-25', '2026-12-27'];
+  for (const active of [false, true]) {
+    assert.equal(delay(`${friday}T14:00:00+03:00`, active), 5);
+    assert.equal(delay(`${friday}T23:00:00+03:00`, active), 60);
+    assert.equal(delay(`${sunday}T06:59:00+03:00`, active), 60);
+    assert.equal(delay(`${sunday}T22:00:00+03:00`, active), 60);
+  }
+  assert.equal(delay(`${sunday}T14:00:00+03:00`, false), 60);
+  assert.equal(delay(`${sunday}T14:00:00+03:00`, true), 5);
+});
+
+test('kesintide denemeler seyrekleşir; veli ekranı açıkken en çok yarım dakika beklenir', () => {
+  const delays = (screenActive: boolean) => [1, 2, 3, 4, 20].map((errors) => retryDelay(errors, screenActive, 5_000));
+  assert.deepEqual(delays(false), [10_000, 20_000, 40_000, 80_000, 300_000]);
+  assert.deepEqual(delays(true), [10_000, 20_000, 30_000, 30_000, 30_000]);
 });

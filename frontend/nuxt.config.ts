@@ -131,7 +131,7 @@ export default defineNuxtConfig({
       skipWaiting: true,
       // Bilinen sayfa rotaları için fallback'i atla (yeni route'lar offline iken
       // navigate edilirse fallback kullanılır)
-      navigateFallbackDenylist: [/^\/api\//, /^\/ws/, /^\/healthz/],
+      navigateFallbackDenylist: [/^\/api\//, /^\/ws/, /^\/healthz/, /^\/ekran/],
       // Sayfayı her zaman ağdan al — cache'lenmiş eski sayfa gösterme
       runtimeCaching: [
         {
@@ -144,6 +144,8 @@ export default defineNuxtConfig({
         },
       ],
       globPatterns: ['**/*.{js,css,svg,png,ico,html,woff2}'],
+      // Veli ekranı önbelleğe girmesin: güncellemeden sonra eski sayfa kalır
+      globIgnores: ['**/node_modules/**/*', 'ekran.html'],
       importScripts: ['/sw-push.js'],
     },
     devOptions: {

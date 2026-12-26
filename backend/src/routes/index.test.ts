@@ -10,6 +10,7 @@ import { CacheService } from '../services/cache.js';
 import { PresenceService } from '../services/presence.js';
 import { PollingService } from '../services/polling.js';
 import { AuthService } from '../services/auth.js';
+import { ScreenAccess } from '../services/screenAccess.js';
 import { startFakeBkds } from '../test-support/fake-bkds.js';
 
 async function setup(t: TestContext, wsHeartbeatMs?: number) {
@@ -28,6 +29,8 @@ async function setup(t: TestContext, wsHeartbeatMs?: number) {
     // Gerçek ConfigService macOS Keychain'e dokunur; test ona hiç yaklaşmasın
     configService: { isConfigured: () => true } as any,
     authService: new AuthService(join(tmpdir(), 'brytakip-test-yok.json')),
+    screenAccess: new ScreenAccess(join(tmpdir(), 'brytakip-test-ekran-yok.json')),
+    screenPageVersion: 'test',
     onConfigured: () => {},
     wsHeartbeatMs,
   });

@@ -25,7 +25,7 @@ const NAV: NavItem[] = [
   { to: '/takvim', icon: 'calendar', label: 'Takvim', match: /^\/takvim/ },
   { to: '/istatistik', icon: 'bars', label: 'İstatistik', match: /^\/istatistik/ },
   { to: '/bireyler', icon: 'users', label: 'Bireyler', match: /^\/(bireyler|individual)/ },
-  { to: '/settings', icon: 'settings', label: 'Ayarlar', match: /^\/(settings|birey-filtresi)/ },
+  { to: '/settings', icon: 'settings', label: 'Ayarlar', match: /^\/(settings|birey-filtresi|veli-ekrani)/ },
 ];
 // Eşleştirme kodunu yalnız bilgisayar gösterebilir
 const PHONE: NavItem = {

@@ -10,7 +10,8 @@
 
 import 'dotenv/config';
 import { join } from 'node:path';
-import { writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import websocket from '@fastify/websocket';
@@ -21,6 +22,7 @@ import { PresenceService } from './services/presence.js';
 import { PollingService } from './services/polling.js';
 import { ConfigService } from './services/config.js';
 import { AuthService } from './services/auth.js';
+import { ScreenAccess } from './services/screenAccess.js';
 import { registerRoutes } from './routes/index.js';
 
 // ─── Config ─────────────────────────────────────────────────
@@ -87,6 +89,7 @@ await app.register(websocket);
 // Bu sayede tek port'ta hem API hem UI olur.
 // Dev'de bu env değişkeni boş — Nuxt dev server kullanılır (port 3000).
 const frontendDistPath = process.env.LUDEN_FRONTEND_DIST;
+let screenPageVersion = 'dev';
 if (frontendDistPath) {
   const fs = await import('node:fs');
   const path = await import('node:path');
@@ -112,6 +115,15 @@ if (frontendDistPath) {
     prefix: '/',
     decorateReply: true,
   });
+
+  // Veli ekranı: televizyona yazılacak kısa adres. Sayfa uygulamadan bağımsız tek dosyadır.
+  const screenPage = join(frontendDistPath, 'ekran.html');
+  if (existsSync(screenPage)) {
+    screenPageVersion = createHash('sha256').update(readFileSync(screenPage)).digest('hex').slice(0, 12);
+    app.get('/ekran', async (_req, reply) =>
+      reply.header('Cache-Control', 'no-store').sendFile('ekran.html', { cacheControl: false }),
+    );
+  }
 
   // SPA fallback — sadece "sayfa yolları" için (uzantısız, /api olmayan)
   app.setNotFoundHandler(async (req, reply) => {
@@ -140,6 +152,10 @@ const initialConfig = await configService.load();
 // AuthService: LAN auth (pair-code + device tokens). Localhost bypass eder.
 const authService = new AuthService(join(DATA_DIR, 'devices.json'));
 await authService.load();
+
+// Veli ekranı (girişteki televizyon): açık/kapalı ve ekranların kendi izni
+const screenAccess = new ScreenAccess(join(DATA_DIR, 'screen.json'));
+await screenAccess.load();
 
 // Adapter — config olmasa bile yaratılabilir, sadece kullanıma hazır olmaz
 const adapter = new InnovaBryAdapter({
@@ -186,6 +202,8 @@ await registerRoutes(app, {
   polling,
   configService,
   authService,
+  screenAccess,
+  screenPageVersion,
   onConfigured,
 });
 

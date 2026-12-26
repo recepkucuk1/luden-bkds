@@ -262,6 +262,19 @@ Bu özellik **kurum sahibi tarafından devreye alınır**, biz default kapalı t
 - "Veli rızalarını aldım" onayı verir (sözleşmesel sorumluluk)
 - Sonra QR'ları üretir
 
+### Veli ekranı (girişteki televizyon)
+
+Veli panelinden ayrı bir özelliktir ve yukarıdaki "sadece kendi çocuğunun verisini görür" kuralının **bilinçli istisnasıdır**: girişteki ekranı oradan geçen herkes görür. Bu yüzden ekrana giden bilgi en aza indirildi:
+
+- Yalnız BKDS'den **maskeli** gelen ad (`AYŞ****KAN`), saat ve giriş/çıkış. Fotoğraf, TC, doğum tarihi, engel kodu ve kişi numarası ekrana **hiç gönderilmez**
+- Yalnız öğrenciler ve yalnız son 30 dakika; liste ekranda birikmez
+- Ekranın izni telefonunkinden ayrıdır: televizyon bu liste dışında hiçbir veriye ulaşamaz
+- Veri kurumun yerel ağından çıkmaz
+
+**Kapalı gelir, kurum açar.** Velileri bilgilendirmek kurumun (veri sorumlusunun) yükümlülüğüdür; uygulama bunu açma sayfasında yazar.
+
+Dikkat: kurumun türü gereği, maskeli de olsa bir adın bu ekranda görünmesi o çocuğun özel eğitim aldığını gösterir (Madde 6, sağlık verisi). Açık rıza gerekip gerekmediği ve aydınlatma metni **satıştan önce avukata sorulmalı**.
+
 ---
 
 ## 8. Sonuç — Mimarinin Hukuki Felsefesi
