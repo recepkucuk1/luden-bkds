@@ -14,8 +14,9 @@ ve durumlar değişmez.
 - **Renk**: adlar göreve göre (`canvas`, `surface`, `ink`, `muted`, `line`,
   `brand`, `warn`, `danger`). Açık/koyu değerler tek yerde, `assets/css/main.css`
   içinde CSS değişkeni. Şablonda `dark:` yazılmaz.
-- **Yeşil** marka ve "içeride" demek. **Turuncu** yalnız dikkat (5 dk ya da daha
-  az kaldı, uyarı). **Kırmızı** hata,
+- **Mavi** (kobalt, 2026-12-26'ya kadar yeşildi) marka, "içeride" ve sayılan ders
+  demek. **Sarı** yalnız "5 dk ya da daha az kaldı"; açıkta lacivert zemin üstünde.
+  **Gri** çıkmış kişi ve personel. **Turuncu** yalnız uyarı. **Kırmızı** hata,
   kesinti ve en ciddi uyarı (uzun süredir hiç görülmeyen kişi, %70 altı benzerlik). Ders sayısı renkle değil
   rakam ve cetvelle anlatılır.
 - **Yazı**: Hanken Grotesk (SIL OFL), dosyası projede. En küçük yazı 13 px.

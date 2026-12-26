@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- icon-1024.png'nin kaynağı; ondan da `tauri icon` ve frontend/scripts/generate-pwa-assets.mjs üretir -->
+  <defs>
+    <linearGradient id="isik" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".12"/>
+      <stop offset=".6" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="180" fill="#1f35e0"/>
+  <rect width="1024" height="1024" rx="180" fill="url(#isik)"/>
+  <path d="M379 379 645 645M645 432v213H432" fill="none" stroke="#fff" stroke-width="64" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -4,28 +4,32 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>BRY Takip · Bağlantı yok</title>
-  <meta name="theme-color" content="#0f6e56">
+  <meta name="theme-color" content="#1f35e0">
   <meta name="color-scheme" content="light dark">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon-180.png">
   <style>
     :root {
       color-scheme: light dark;
-      --brand: #0f6e56;
-      --brand-dark: #0a4734;
+      --brand: #1f35e0;
+      --brand-on: #ffffff;
+      --brand-dark: #1a2dc4;
       --bg: #ffffff;
-      --fg: #12211b;
-      --muted: #52635b;
-      --card: #f1f5f2;
-      --border: #e1e8e3;
+      --fg: #0d1130;
+      --muted: #4b5175;
+      --card: #f2f4fe;
+      --border: #dfe3f7;
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg: #121a17;
-        --fg: #eaf1ed;
-        --muted: #a2b3ab;
-        --card: #1b2622;
-        --border: #25322d;
+        --brand: #8393ff;
+        --brand-on: #0b0f26;
+        --brand-dark: #6f82ff;
+        --bg: #0b0f26;
+        --fg: #eceefb;
+        --muted: #a8afd3;
+        --card: #151a38;
+        --border: #1f2548;
       }
     }
     * { box-sizing: border-box; }
@@ -53,6 +57,7 @@
       margin: 0 auto 20px;
       border-radius: 20px;
       background: var(--brand);
+      color: var(--brand-on);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -100,7 +105,7 @@
       width: 100%;
       padding: 12px 20px;
       background: var(--brand);
-      color: white;
+      color: var(--brand-on);
       border: none;
       border-radius: 10px;
       font-size: 14px;
@@ -119,7 +124,7 @@
 <body>
   <div class="card">
     <div class="icon-circle">
-      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M5 12.55a11 11 0 0 1 14.08 0"/>
         <path d="M1.42 9a16 16 0 0 1 21.16 0"/>
         <path d="M8.53 16.11a6 6 0 0 1 6.95 0"/>

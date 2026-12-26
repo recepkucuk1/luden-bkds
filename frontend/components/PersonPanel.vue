@@ -23,7 +23,7 @@ const { items, loading, failed, load } = useDayActivities(props, () => ready.val
       <p class="text-[64px] leading-[0.95] font-bold tracking-tight">
         {{ lesson.lessons }}<span class="ml-1.5 text-2xl tracking-normal">ders</span>
       </p>
-      <p class="mt-1.5 mb-4" :class="soon ? 'font-bold text-warn' : 'text-muted'">{{ next }}</p>
+      <p class="mt-1.5 mb-4"><span :class="soon ? 'soon-tag' : 'text-muted'">{{ next }}</span></p>
       <LessonRuler :minutes="minutes" :inside="inside" :soon="soon" size="lg" :clock="lessonClock" />
       <div v-if="!lessonClock" class="grid grid-cols-[40fr_50fr_50fr] gap-[3px] mt-1.5 text-xs text-muted text-right">
         <span v-for="limit in LESSON_THRESHOLDS" :key="limit">{{ limit }} dk</span>

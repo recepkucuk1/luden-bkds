@@ -81,7 +81,7 @@ async function regenerateQr() {
       margin: 1,
       width: 240,
       color: {
-        dark: '#0f172a',  // slate-900
+        dark: '#0d1130', // --c-ink (açık görünüm)
         light: '#ffffff',
       },
     });

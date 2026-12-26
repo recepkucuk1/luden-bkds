@@ -32,14 +32,14 @@ function showFallback(): void {
     'style',
     'position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;' +
       'align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;' +
-      'background:#0f6e56;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;',
+      'background:#1f35e0;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;',
   );
   el.innerHTML =
     '<div style="font-size:20px;font-weight:600">BRY Takip</div>' +
     '<div style="font-size:14px;opacity:.85;max-width:280px;line-height:1.5">' +
     'Ekran yüklenemedi. Verileriniz güvende; uygulama arkaplanda çalışmaya devam ediyor.</div>' +
     '<button id="brytakip-fallback-retry" style="margin-top:8px;padding:10px 20px;border:0;' +
-    'border-radius:12px;background:#fff;color:#0f6e56;font-size:14px;font-weight:600;cursor:pointer">' +
+    'border-radius:12px;background:#fff;color:#1f35e0;font-size:14px;font-weight:600;cursor:pointer">' +
     'Yeniden dene</button>';
   document.body.appendChild(el);
   document.getElementById('brytakip-fallback-retry')?.addEventListener('click', () => {

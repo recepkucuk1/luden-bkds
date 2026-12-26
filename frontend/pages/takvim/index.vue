@@ -71,7 +71,7 @@ onMounted(load);
             class="aspect-square desk:aspect-auto desk:h-[88px] rounded-xl flex flex-col items-center justify-center select-none"
             :class="[
               isFuture
-                ? 'text-muted opacity-50'
+                ? 'text-muted opacity-80'
                 : heatClasses(heatLevel(dayMap.get(cell.date)?.students ?? 0, maxStudents)),
               isToday ? 'outline outline-[2.5px] outline-offset-2 outline-brand' : '',
             ]"
