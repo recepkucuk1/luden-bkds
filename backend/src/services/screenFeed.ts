@@ -25,6 +25,7 @@ type Direction = 'entry' | 'exit' | null;
 
 export interface Reading {
   id: string;
+  person: string; // yalnız burada kullanılır, ekrana gitmez
   name: string; // BKDS'den maskeli gelir
   type: Direction;
   at: number;
@@ -66,6 +67,7 @@ export function dayReadings(
     if (last && at - last.at < REPEAT_MS) continue;
     const reading: Reading = {
       id: activity.uuid,
+      person: individual.uuid,
       name: individual.full_name,
       type: !last ? 'entry' : activity.activity_type === last.type ? null : activity.activity_type,
       at,
@@ -155,7 +157,15 @@ export class ScreenFeed {
     do {
       this.again = false;
       try {
-        this.readings = dayReadings(await this.presence.getSnapshot({ recentLimit: Infinity }));
+        const snapshot = await this.presence.getSnapshot({ recentLimit: Infinity });
+        // Hiç kimsenin kaydı gelmediyse "okunan olmadı" demek yanlış olur
+        if (snapshot.missing.length > 0 && snapshot.presence.length === 0) continue;
+        // Kaydı alınamayan kişi ekrandan düşmesin: önceki okumaları kalır
+        const missing = new Set(snapshot.missing);
+        this.readings = [
+          ...this.readings.filter((r) => missing.has(r.person)),
+          ...dayReadings(snapshot),
+        ];
         this.loadedAt = Date.now();
       } catch {
         // Eldeki liste kalır; çok eskirse `read` göstermez

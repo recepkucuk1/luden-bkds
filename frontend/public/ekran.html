@@ -179,7 +179,8 @@
   }
 
   /** "AYŞ****KAN" → AYŞ ●●●● KAN; nokta sayısı yıldız sayısıdır. */
-  function fillName(el, name) {
+  function fillName(el, value) {
+    var name = String(value || '');
     el.innerHTML = '';
     el.className = el.className.replace(/ ?plain/, '') + (name.indexOf('*') < 0 ? ' plain' : '');
     var parts = name.match(/\*+|[^*]+/g) || [];
@@ -282,28 +283,31 @@
 
   function ask() {
     request('GET', '/api/screen', null, function (status, answer) {
-      if (status === 401) { setToken(null); show('pair'); return; } // kod girilince sürer
-      if (status === 403 && answer && answer.disabled) {
-        showClosed();
-        setTimeout(ask, ASK_CLOSED_MS);
-        return;
-      }
-      if (status === 200 && answer) {
-        // Uygulama güncellendi: sayfanın yenisini al
-        if (version && version !== answer.version) { location.reload(); return; }
-        version = answer.version;
-        if (answer.ok) {
-          lastGood = Date.now();
-          $('clock').textContent = answer.clock;
-          takeRows(answer.rows);
-          step();
-          show('list');
-        } else if (known) {
-          showLost(); // BKDS kesildi; liste hiç gelmediyse "Bağlanıyor" yazısı kalır
-        }
-      }
-      setTimeout(ask, ASK_MS);
+      var next = ASK_MS;
+      // Ekran haftalarca açık kalır: beklenmedik tek bir cevap döngüyü durdurmasın
+      try { next = take(status, answer); } catch (e) { if (window.console) console.error(e); }
+      if (next) setTimeout(ask, next);
     });
+  }
+
+  /** Cevabı işler; sıradaki isteğe kaç ms kaldığını döner, 0 ise yeni istek yapılmaz. */
+  function take(status, answer) {
+    if (status === 401) { setToken(null); show('pair'); return 0; } // kod girilince sürer
+    if (status === 403 && answer && answer.disabled) { showClosed(); return ASK_CLOSED_MS; }
+    if (status !== 200 || !answer) return ASK_MS;
+    // Uygulama güncellendi: sayfanın yenisini al
+    if (version && version !== answer.version) { location.reload(); return 0; }
+    version = answer.version;
+    if (answer.ok) {
+      $('clock').textContent = answer.clock;
+      takeRows(answer.rows);
+      step();
+      show('list');
+      lastGood = Date.now();
+    } else if (known) {
+      showLost(); // BKDS kesildi; liste hiç gelmediyse "Bağlanıyor" yazısı kalır
+    }
+    return ASK_MS;
   }
 
   function showLost() {

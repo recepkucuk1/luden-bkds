@@ -135,6 +135,8 @@ if (frontendDistPath) {
       return reply.code(404).send({ error: 'Not found' });
     }
     const pathname = req.url.split('?')[0];
+    // Televizyon kumandasıyla yazılan /Ekran, /ekran/ telefon uygulamasına düşmesin
+    if (/^\/ekran\/*$/i.test(pathname) && pathname !== '/ekran') return reply.redirect('/ekran');
     const lastSegment = pathname.split('/').pop() || '';
     if (lastSegment.includes('.')) {
       console.log(`✗ Static dosya bulunamadı: ${req.url}`);

@@ -98,6 +98,9 @@ BKDS mesai saatlerinde 5 saniyede bir yoklanıyor; pazar günleri ve 22:00-07:00
 dakikada bir. Son 30 saniyede bir ekran liste istediyse pazar 07:00-22:00 arasında da
 5 saniye olur. Gece dakikada bir kalır: kurum kapalı, televizyon açık unutulmuş olabilir.
 
+Aynı gün çıkıp yeniden giren kişinin ikinci girişi 30 saniyeyi bulabilir: BKDS özeti yalnız ilk
+girişi ve son çıkışı verir, yeni girişi göstermez. Telefon bildirimlerinde de böyledir.
+
 BKDS kesilince denemeler seyrekleşir (5 dakikaya kadar). Ekran açıkken en çok 30 saniye
 beklenir; yoksa BKDS düzeldikten sonra ekran dakikalarca "bilgi alınamıyor" derdi.
 

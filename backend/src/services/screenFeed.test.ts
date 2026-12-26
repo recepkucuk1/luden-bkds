@@ -67,7 +67,7 @@ test('kişiler birbirinin yönünü ve tekrarını etkilemez', () => {
   );
 });
 
-const reading = (id: string, hhmm: string): Reading => ({ id, name: id, type: 'entry', at: ms(hhmm) });
+const reading = (id: string, hhmm: string): Reading => ({ id, person: id, name: id, type: 'entry', at: ms(hhmm) });
 
 test('son 30 dakika görünür, en yeni üstte', () => {
   const rows = screenRows([reading('eski', '13:29'), reading('sınır', '13:30'), reading('yeni', '13:58')], ms('14:00'));
@@ -87,6 +87,50 @@ test('en fazla 9 satır gider, en yeniler kalır', () => {
 
 test('BKDS saati bilgisayardan ileriyse kayıt kaybolmaz', () => {
   assert.equal(screenRows([reading('a', '14:03')], ms('14:00'))[0].minutesAgo, 0);
+});
+
+/** BKDS'nin verdiği cevaplar elle yazılmış bir ekran listesi. */
+function scriptedFeed(first: any) {
+  const state = { next: first };
+  const polling: any = {
+    on: () => {},
+    hurry: () => {},
+    getStats: () => ({ currentDelayMs: 5000 }),
+    getBryStatus: () => ({ online: true, lastSuccessAt: new Date(Date.now() + 60 * 60_000).toISOString() }),
+  };
+  const feed = new ScreenFeed({ getSnapshot: async () => state.next }, polling, () => true);
+  /** Yenileme arka planda yapılır; sonucunu görmek için ikinci kez okunur. */
+  const names = async (secondsLater: number) => {
+    await feed.read(Date.now() + secondsLater * 1000);
+    await new Promise((r) => setImmediate(r));
+    const { ok, rows } = await feed.read(Date.now() + secondsLater * 1000);
+    return ok ? rows.map((r) => r.name).sort() : null;
+  };
+  return { state, names };
+}
+const todaySnapshot = (missing: string[], ...people: string[]) => {
+  const snap = snapshot(...people.map((who): [string, 'entry', string] => [who, 'entry', '00:00']));
+  for (const r of snap.recentActivities) r.activity.activity_time = new Date(Date.now() - 60_000).toISOString();
+  return { ...snap, missing };
+};
+
+test('bir kişinin kaydı alınamazsa önceki satırı ekranda kalır, diğerleri yenilenir', async () => {
+  const { state, names } = scriptedFeed(todaySnapshot([], 'ali', 'can'));
+  assert.deepEqual(await names(0), ['ALI****', 'CAN****']);
+  state.next = todaySnapshot(['ali'], 'can', 'ela');
+  assert.deepEqual(await names(31), ['ALI****', 'CAN****', 'ELA****']);
+  state.next = todaySnapshot([], 'can', 'ela');
+  assert.deepEqual(await names(31), ['CAN****', 'ELA****'], 'kayıt alınınca eskisi tutulmaz');
+});
+
+test('hiç kimsenin kaydı alınamıyorsa "okunan olmadı" denmez, bilgi yok denir', async () => {
+  const { state, names } = scriptedFeed(todaySnapshot(['ali', 'can']));
+  assert.equal(await names(0), null);
+  state.next = todaySnapshot([], 'ali');
+  assert.deepEqual(await names(31), ['ALI****']);
+  state.next = todaySnapshot(['ali']);
+  assert.deepEqual(await names(31), ['ALI****'], 'eldeki liste iki dakika geçerli');
+  assert.equal(await names(125), null);
 });
 
 // ─── Tazeleme (sahte BKDS ile) ─────────────────────────────

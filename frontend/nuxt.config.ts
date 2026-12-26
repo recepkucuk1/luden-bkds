@@ -131,7 +131,7 @@ export default defineNuxtConfig({
       skipWaiting: true,
       // Bilinen sayfa rotaları için fallback'i atla (yeni route'lar offline iken
       // navigate edilirse fallback kullanılır)
-      navigateFallbackDenylist: [/^\/api\//, /^\/ws/, /^\/healthz/, /^\/ekran/],
+      navigateFallbackDenylist: [/^\/api\//, /^\/ws/, /^\/healthz/, /^\/ekran/i],
       // Sayfayı her zaman ağdan al — cache'lenmiş eski sayfa gösterme
       runtimeCaching: [
         {
