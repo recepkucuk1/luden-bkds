@@ -123,8 +123,11 @@ export async function registerRoutes(app: FastifyInstance, deps: RouteDeps): Pro
   // Static dosyalar (HTML/JS/CSS/images, /_nuxt/*, /pair sayfası vb.)
   // auth'suz erişilebilir olmalı — telefon önce uygulamayı yüklesin,
   // sonra middleware tarafında /pair'e yönlensin.
+  //
+  // Karar istekteki ham adrese göre değil, eşleşen rotaya (`routeOptions.url`) göre
+  // verilir: denetim ile yönlendirici aynı adrese bakmalı.
   app.addHook('preHandler', async (req, reply) => {
-    const url = req.url.split('?')[0];
+    const url = req.routeOptions.url ?? '';
 
     // WebSocket upgrade — preHandler'da socket henüz upgrade olmadan yakalanır.
     // /ws için ayrı handle ediyoruz (aşağıda websocket route içinde).
