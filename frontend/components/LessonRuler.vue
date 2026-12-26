@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Ders cetveli: üç bölme 40, 90 ve 140 dakikada dolar.
- * İçerideki kişide yeşil, sonraki derse az kaldıysa dolan bölme turuncu;
+ * İçerideki kişide mavi, sonraki derse az kaldıysa dolan bölme sarı;
  * çıkmış kişide sönük.
  * `clock` verilirse her bölmenin altına dersin dolduğu saat yazılır.
  */
@@ -13,9 +13,10 @@ const props = defineProps<{
   clock?: string[] | null;
 }>();
 const fills = computed(() => rulerFills(props.minutes));
+const isFilling = (fill: number) => props.soon && fill > 0 && fill < 1;
 const tone = (fill: number) => {
   if (!props.inside) return 'bg-rest';
-  return props.soon && fill < 1 ? 'bg-warn' : 'bg-brand';
+  return isFilling(fill) ? 'bg-soon-fill' : 'bg-brand';
 };
 </script>
 
@@ -25,8 +26,8 @@ const tone = (fill: number) => {
       <div
         v-for="(fill, i) in fills"
         :key="i"
-        class="overflow-hidden rounded-sm bg-surface2 first:rounded-l-full last:rounded-r-full"
-        :class="size === 'lg' ? 'h-3.5' : 'h-[7px]'"
+        class="overflow-hidden rounded-sm first:rounded-l-full last:rounded-r-full"
+        :class="[size === 'lg' ? 'h-3.5' : 'h-[7px]', isFilling(fill) ? 'bg-soon-track' : 'bg-surface2']"
       >
         <div class="h-full transition-[width] duration-200" :class="tone(fill)" :style="{ width: `${fill * 100}%` }" />
       </div>

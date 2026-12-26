@@ -1,6 +1,6 @@
 // PWA varlık üretici — tek seferlik (commit edilmiş ikon klasörü)
 //
-// Kaynak: ../desktop/src-tauri/icons/icon-1024.png  (1024x1024 PNG, transparan arka plan)
+// Kaynak: ../desktop/src-tauri/icons/icon-1024.png  (1024x1024 PNG, transparan arka plan; çizimi icon.svg)
 // Çıkış : ./public/icons/  (ikon seti) + ./public/splash/  (iOS splash görselleri)
 //
 // Üretilenler:
@@ -28,8 +28,8 @@ const ICONS_OUT = join(ROOT, 'public', 'icons');
 const SPLASH_OUT = join(ROOT, 'public', 'splash');
 
 // Brand renkleri — nuxt.config theme_color ile aynı kalmalı
-const BRAND_LIGHT = '#0f6e56';
-const BRAND_DARK = '#0a4734';
+const BRAND_LIGHT = '#1f35e0';
+const BRAND_DARK = '#1527a8';
 
 await mkdir(ICONS_OUT, { recursive: true });
 await mkdir(SPLASH_OUT, { recursive: true });

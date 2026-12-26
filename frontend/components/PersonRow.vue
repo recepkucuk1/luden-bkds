@@ -33,7 +33,7 @@ const onClick = () => {
       class="grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 py-3 text-left
              desk:grid-cols-[minmax(108px,1.3fr)_172px_minmax(56px,1fr)_52px_132px] desk:items-center
              desk:h-[54px] desk:py-0 desk:px-2.5 desk:rounded-xl desk:hover:bg-surface"
-      :class="selected && panel ? '!bg-brand-soft' : ''"
+      :class="selected && panel ? 'row-selected' : ''"
       :aria-expanded="panel ? undefined : expanded"
       :aria-pressed="panel ? selected : undefined"
       @click="onClick"
@@ -54,7 +54,7 @@ const onClick = () => {
 
       <span
         class="text-right text-sm whitespace-nowrap desk:order-4"
-        :class="soon ? 'font-bold text-warn' : 'text-muted'"
+        :class="soon ? 'soon-tag justify-self-end' : 'text-muted'"
       >{{ next }}</span>
 
       <LessonRuler

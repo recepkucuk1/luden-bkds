@@ -49,6 +49,13 @@ export default {
         },
         staff: color('staff'),
         now: color('now'),
+        // Ders 5 dakika içinde dolacak: etiket (zemin, yazı) ve cetvelin dolan bölmesi
+        soon: {
+          DEFAULT: color('soon'),
+          on: color('soon-on'),
+          track: color('soon-track'),
+          fill: color('soon-fill'),
+        },
         // Ay takvimi yoğunluğu ve üstündeki yazı
         heat: {
           1: color('heat-1'),

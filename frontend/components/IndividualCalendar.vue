@@ -77,7 +77,7 @@ onMounted(load);
             dayMap.get(cell.date)
               ? 'bg-brand-soft text-brand-ink'
               : isFuture || isWeekend
-                ? 'text-muted opacity-60'
+                ? 'text-muted opacity-80'
                 : 'border border-dashed border-rest text-muted',
             isToday ? 'outline outline-[2.5px] outline-offset-2 outline-brand' : '',
           ]"

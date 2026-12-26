@@ -25,66 +25,74 @@
   :root {
     color-scheme: light;
     --c-canvas: 255 255 255;
-    --c-surface: 241 245 242;
-    --c-surface2: 226 234 229;
-    --c-ink: 18 33 27;
-    --c-muted: 82 99 91;
-    --c-line: 225 232 227;
-    --c-brand: 15 110 86;
+    --c-surface: 242 244 254;
+    --c-surface2: 224 228 250;
+    --c-ink: 13 17 48;
+    --c-muted: 75 81 117;
+    --c-line: 223 227 247;
+    --c-brand: 31 53 224;
     --c-brand-on: 255 255 255;
-    --c-brand-soft: 217 239 230;
-    --c-brand-ink: 11 90 70;
-    --c-brand-deep: 15 110 86;
+    --c-brand-soft: 221 227 255;
+    --c-brand-ink: 26 45 196;
+    --c-brand-deep: 31 53 224;
     --c-warn: 175 56 8;
     --c-warn-soft: 255 239 221;
     --c-danger: 179 38 30;
     --c-danger-soft: 253 233 231;
-    --c-rest: 160 183 172;
-    --c-lesson-0: 201 211 205;
-    --c-lesson-1: 143 208 182;
-    --c-lesson-2: 47 156 121;
-    --c-lesson-3: 11 90 70;
-    --c-staff: 201 209 220;
-    --c-now: 217 45 32;
-    --c-heat-1: 217 239 230;
-    --c-heat-2: 159 215 193;
-    --c-heat-3: 24 124 94;
-    --c-heat-4: 11 80 62;
-    --c-heat-on-low: 18 33 27;
+    --c-rest: 167 175 214;
+    --c-lesson-0: 217 219 230;
+    --c-lesson-1: 180 190 255;
+    --c-lesson-2: 114 132 251;
+    --c-lesson-3: 31 53 224;
+    --c-staff: 196 198 208;
+    --c-now: 13 17 48;
+    --c-heat-1: 221 227 255;
+    --c-heat-2: 170 182 255;
+    --c-heat-3: 67 88 238;
+    --c-heat-4: 22 35 154;
+    --c-heat-on-low: 13 17 48;
     --c-heat-on-high: 255 255 255;
+    --c-soon: 13 17 48;
+    --c-soon-on: 230 250 90;
+    --c-soon-track: 13 17 48;
+    --c-soon-fill: 230 250 90;
   }
 
   /* html.dark: useTheme composable + nuxt.config'deki erken script yönetir */
   html.dark {
     color-scheme: dark;
-    --c-canvas: 18 26 23;
-    --c-surface: 27 38 34;
-    --c-surface2: 42 57 51;
-    --c-ink: 234 241 237;
-    --c-muted: 162 179 171;
-    --c-line: 37 50 45;
-    --c-brand: 63 182 140;
-    --c-brand-on: 11 21 17;
-    --c-brand-soft: 29 66 55;
-    --c-brand-ink: 127 220 184;
-    --c-brand-deep: 10 71 52;
+    --c-canvas: 11 15 38;
+    --c-surface: 21 26 56;
+    --c-surface2: 38 45 88;
+    --c-ink: 236 238 251;
+    --c-muted: 168 175 211;
+    --c-line: 31 37 72;
+    --c-brand: 131 147 255;
+    --c-brand-on: 11 15 38;
+    --c-brand-soft: 36 47 120;
+    --c-brand-ink: 184 194 255;
+    --c-brand-deep: 21 39 168;
     --c-warn: 255 176 103;
     --c-warn-soft: 67 41 15;
     --c-danger: 255 180 171;
     --c-danger-soft: 68 26 23;
-    --c-rest: 84 106 97;
-    --c-lesson-0: 70 83 77;
-    --c-lesson-1: 38 104 82;
-    --c-lesson-2: 50 163 127;
-    --c-lesson-3: 145 228 196;
-    --c-staff: 74 85 99;
-    --c-now: 255 122 107;
-    --c-heat-1: 29 66 55;
-    --c-heat-2: 36 96 77;
-    --c-heat-3: 63 182 140;
-    --c-heat-4: 145 228 196;
-    --c-heat-on-low: 234 241 237;
-    --c-heat-on-high: 11 21 17;
+    --c-rest: 83 92 140;
+    --c-lesson-0: 58 64 99;
+    --c-lesson-1: 58 75 176;
+    --c-lesson-2: 111 130 255;
+    --c-lesson-3: 195 203 255;
+    --c-staff: 74 79 102;
+    --c-now: 236 238 251;
+    --c-heat-1: 36 47 120;
+    --c-heat-2: 50 67 168;
+    --c-heat-3: 131 147 255;
+    --c-heat-4: 195 203 255;
+    --c-heat-on-low: 236 238 251;
+    --c-heat-on-high: 11 15 38;
+    --c-soon: 230 250 90;
+    --c-soon-on: 13 17 48;
+    --c-soon-track: 38 45 88;
+    --c-soon-fill: 230 250 90;
   }
 
   html, body {
@@ -208,6 +216,20 @@
   .chip-warn { @apply bg-warn-soft text-warn; }
   .chip-danger { @apply bg-danger-soft text-danger; }
   .chip-neutral { @apply bg-surface2 text-muted; }
+
+  /* Sağ panelde açık olan kişi. Cetvelin boş bölmesi mavi zemine karışmasın diye sayfa renginde. */
+  .row-selected {
+    --c-surface2: var(--c-canvas);
+    background: rgb(var(--c-brand-soft)) !important;
+  }
+  html.dark .row-selected {
+    --c-soon-track: var(--c-canvas);
+  }
+
+  /* "5 dk sonra 2. ders": ders dolmak üzere. Sarı yalnız burada ve cetvelin dolan bölmesinde. */
+  .soon-tag {
+    @apply inline-block px-[7px] rounded-md bg-soon text-soon-on font-bold;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

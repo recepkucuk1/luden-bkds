@@ -78,7 +78,7 @@ const submit = async () => {
           maxlength="6"
           placeholder="000000"
           aria-label="6 haneli kod"
-          class="field !h-[76px] !px-0 !pl-[0.3em] !text-[36px] text-center font-bold tracking-[0.3em] placeholder:opacity-40"
+          class="field !h-[76px] !px-0 !pl-[0.3em] !text-[36px] text-center font-bold tracking-[0.3em] placeholder:opacity-85"
           @input="onInput"
         />
         <StatusStrip v-if="errorMsg" tone="danger" :title="errorMsg" />
