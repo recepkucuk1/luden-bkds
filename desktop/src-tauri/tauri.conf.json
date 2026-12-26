@@ -20,7 +20,8 @@
         "resizable": true,
         "center": true,
         "fullscreen": false,
-        "visible": false
+        "visible": false,
+        "backgroundThrottling": "disabled"
       }
     ],
     "security": {

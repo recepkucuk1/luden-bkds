@@ -106,6 +106,10 @@ Pencere tarafı:
 
 - Kontrol yalnız Bugün sayfasında değil, hangi sayfa açıksa orada çalışır.
 - Son cevap "geçerli" ise bugünkü gibi saatte bir, değilse 5 dakikada bir sorar.
+- macOS gizli pencereyi tamamen uyutuyor: denemede ne zamanlayıcı ne de canlı bağlantı
+  mesajı işlendi. `tauri.conf.json` içindeki `"backgroundThrottling": "disabled"` bunu
+  kapatır (macOS 14 ve sonrası). Daha eski macOS'ta kontrol yalnız uygulama açılırken ve
+  pencere gösterildiğinde yapılır; o arada telefonlar olduğu gibi kalır.
 
 ## Güncelleyen kurumlar
 
@@ -128,6 +132,7 @@ Pencere tarafı:
 | `frontend/composables/useLicenseCheck.ts` (yeni) | Kontrolün zamanlaması: açılışta, 5 dakikada bir, pencereye dönünce. |
 | `frontend/composables/useBkds.ts` | `402` ve durum mesajından "kapalı" bilgisini okur. |
 | `frontend/components/LicenseBlock.vue` | Telefon metni ve bilgisayardaki tarih satırı. |
+| `desktop/src-tauri/tauri.conf.json` | Gizli pencerede kontrolün sürmesi için tek satır. |
 | `frontend/layouts/default.vue`, `frontend/pages/index.vue` | Engel ve kontrol sayfadan ortak iskelete taşınır. |
 
 `auth.ts` ve `polling.ts` dosyalarına dokunulmaz.
@@ -143,8 +148,9 @@ Pencere tarafı:
 - Canlı bağlantı: kapalıyken giriş-çıkış gitmez, durum mesajı gider, açılınca akış döner.
 - Cevap ayrımı: deneme, aktif, iptal edilmiş ama süren, bitmiş, ödeme bekleyen, `PENDING`,
   site hatası, internet yok.
-- Elle: bu belgedeki denemenin aynısı, düzeltilmiş uygulamayla. Pencere gizliyken 5
-  dakikalık kontrolün çalıştığı gerçek uygulamada bakılacak.
+- Elle: bu belgedeki denemenin aynısı, düzeltilmiş uygulamayla. Gizli pencere aynı motorla
+  (WKWebView) ayrı bir denemede ölçüldü; kurulu uygulamada ve Windows'ta sürümden önce
+  bakılacak.
 
 ## Veli ekranı
 

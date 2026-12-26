@@ -2,6 +2,8 @@
  * Lisansı arka planda kontrol eder; ortak iskelet (layouts/default.vue) bir kez
  * başlatır, hangi sayfa açık olursa olsun çalışır. Siteye her seferinde sorulmaz:
  * zamanı geldi mi kararı utils/license.ts'tedir.
+ * Pencere gizliyken de çalışması tauri.conf.json'daki `backgroundThrottling`
+ * ayarına bağlı; o olmazsa macOS gizli pencereyi tamamen uyutur.
  *
  * Yalnız bilgisayarda: telefonda lisans durumu tutulmaz, kararı arka uç verir.
  */
