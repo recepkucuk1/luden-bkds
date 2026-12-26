@@ -133,6 +133,7 @@ GitHub Actions otomatik:
   # ESKİ kullanıcılar yeni sürüme **manuel** geçmek zorunda kalır
   ```
 - Code signing (Apple Developer + Windows EV cert) **henüz yok** — Faz 1 işi
+- Mac paketi ücretsiz (ad-hoc) imzalanır: `tauri.conf.json` → `bundle.macOS.signingIdentity: "-"`. Bu imza olmazsa macOS indirilen uygulamaya "hasarlı" der ve açma yolu bırakmaz. Yayıncı uyarısını kaldırmaz; onun için Apple Developer hesabı gerekir. CI her Mac derlemesinde imzayı doğrular.
 - Auto-update **olur** ama yüklerken Gatekeeper/SmartScreen uyarısı çıkar
 - Kullanıcı ilk yükledikten sonra "Allow Anyway" → sonraki güncellemeler aynı uyarıyı verebilir
 
