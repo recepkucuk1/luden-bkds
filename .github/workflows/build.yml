@@ -117,6 +117,12 @@ jobs:
           echo "✗ tüm denemeler başarısız"
           exit 1
 
+      # ───── Mac paket imzası ─────────────────────────────────
+      # İmza eksikse indirilen uygulamaya macOS "hasarlı" der ve açma yolu bırakmaz.
+      - name: Verify macOS signature
+        if: matrix.platform == 'macos-latest'
+        run: codesign --verify --deep --strict --verbose=2 "desktop/src-tauri/target/${{ matrix.target }}/release/bundle/macos/BRY Takip.app"
+
       # ───── Artifacts: Mac (.dmg + .app.tar.gz + .sig) ──────
       # Tauri imzalama açıkken `.app.tar.gz` (auto-updater için) ve `.sig` üretilir.
       - name: Upload macOS artifacts

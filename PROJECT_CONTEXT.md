@@ -236,7 +236,7 @@ Workflow dosyası: `.github/workflows/build.yml`
 
 ### Bilinen kısıtlar
 
-1. **Code signing yok** — Mac kullanıcısı `.app`'i başka bir Mac'e kopyaladığında "damaged" hatası verir. Apple Developer ($99/yıl) ile çözülecek.
+1. **Apple yayıncı imzası yok** — Mac paketi ücretsiz (ad-hoc) imzalı; indirilen uygulama ilk açılışta "doğrulanamadı" uyarısı verir, Sistem Ayarları → Gizlilik ve Güvenlik → "Yine de Aç" gerekir. Apple Developer ($99/yıl) ile çözülecek.
 2. **Windows code signing yok** — SmartScreen uyarısı çıkar. OV cert (~$100/yıl) ile çözülecek.
 3. **Auto-updater kurulu ama endpoint canlı değil** — Tauri 2 updater plugin entegre, imzalama altyapısı hazır. Eksikler: (a) `tauri.conf.json` endpoint URL'i (luden.app veya GitHub) belirlenmedi, (b) `TAURI_SIGNING_PRIVATE_KEY` GitHub secret'i eklenmedi. Detay: [RELEASE.md](RELEASE.md).
 4. **Lisans sistemi yok** — kim isterse kullanır. `license.luden.app` ile abonelik kontrolü Faz 1'de eklenecek.
