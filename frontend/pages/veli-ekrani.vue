@@ -36,11 +36,6 @@ async function change(path: 'enable' | 'disable') {
   busy.value = false;
 }
 
-async function disable() {
-  if (!confirm('Televizyondaki liste kapanacak. Yeniden açarsan televizyona kodu tekrar girmen gerekir. Kapatılsın mı?')) return;
-  await change('disable');
-}
-
 /** Uygulama penceresinde değil, bilgisayarın tarayıcısında açılır: ikinci ekrana taşınıp tam ekran yapılır. */
 async function openHere() {
   const url = `http://localhost:${getBackendPort()}/ekran`;
@@ -149,7 +144,14 @@ onUnmounted(() => {
             </ul>
           </section>
 
-          <button type="button" class="btn btn-danger" :disabled="busy" @click="disable">Veli ekranını kapat</button>
+          <ConfirmButton
+            question="Televizyondaki liste kapanacak. Yeniden açarsanız televizyona kodu tekrar girmeniz gerekir."
+            confirm-label="Evet, kapat"
+            :disabled="busy"
+            @confirm="change('disable')"
+          >
+            Veli ekranını kapat
+          </ConfirmButton>
         </template>
       </div>
     </div>

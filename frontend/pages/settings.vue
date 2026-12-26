@@ -188,7 +188,6 @@ const fetchDeviceCount = async () => {
 };
 
 const revokeAll = async () => {
-  if (!confirm('Eşleştirilmiş tüm telefonların erişimi kesilecek. Devam edilsin mi?')) return;
   try {
     await $fetch(`${backendUrl}/api/auth/revoke-all`, { method: 'POST' });
     await fetchDeviceCount();
@@ -651,9 +650,14 @@ const notInSecureContext = computed(() => {
               <button type="button" class="btn btn-quiet" :disabled="rotatingCode" @click="rotateCode">
                 {{ rotatingCode ? 'Yenileniyor...' : 'Kodu yenile' }}
               </button>
-              <button type="button" class="btn btn-danger" :disabled="!deviceCount" @click="revokeAll">
+              <ConfirmButton
+                question="Eşleştirilmiş tüm telefonların erişimi kesilecek."
+                confirm-label="Evet, iptal et"
+                :disabled="!deviceCount"
+                @confirm="revokeAll"
+              >
                 Tüm cihaz erişimini iptal et
-              </button>
+              </ConfirmButton>
             </div>
           </div>
         </section>
