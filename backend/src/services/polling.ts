@@ -26,6 +26,7 @@
 import { EventEmitter } from 'node:events';
 import type { InnovaBryAdapter } from '../adapters/innova.js';
 import type { CacheService } from './cache.js';
+import { isMacNetworkBlock } from './macNetworkBlock.js';
 import type { InnovaActivity, InnovaIndividual } from '../types/innova.js';
 
 const DEFAULT_INTERVAL_MS = 5000;  // 5 saniye (mesai saatleri)
@@ -84,6 +85,8 @@ export interface NewActivityEvent {
 export interface BryStatus {
   online: boolean;
   lastSuccessAt: string | null;
+  /** Sunucu değil Mac engelliyor: Yerel Ağ izni uygulamaya işlemiyor. */
+  macBlocked: boolean;
 }
 
 export interface PollingStats {
@@ -109,6 +112,7 @@ export class PollingService extends EventEmitter {
 
   // Resilience stats
   private consecutiveErrors = 0;
+  private consecutiveMacBlocks = 0;
   private currentDelayMs = DEFAULT_INTERVAL_MS;
   private lastSuccessAt: Date | null = null;
   private lastErrorAt: Date | null = null;
@@ -122,6 +126,7 @@ export class PollingService extends EventEmitter {
     private cache: CacheService,
     private intervalMs = DEFAULT_INTERVAL_MS,
     private offHoursIntervalMs = OFFHOURS_INTERVAL_MS,
+    private isMacBlock: (err: unknown) => boolean = isMacNetworkBlock,
   ) {
     super();
     this.setMaxListeners(MAX_LISTENERS);
@@ -131,6 +136,7 @@ export class PollingService extends EventEmitter {
     if (this.running) return;
     this.running = true;
     this.consecutiveErrors = 0;
+    this.consecutiveMacBlocks = 0;
     this.currentDelayMs = this.effectiveIntervalMs();
     this.scheduleNextPoll(0); // İlk poll'u hemen yap
   }
@@ -181,6 +187,7 @@ export class PollingService extends EventEmitter {
     return {
       online: this.consecutiveErrors < OFFLINE_AFTER_ERRORS,
       lastSuccessAt: this.lastSuccessAt?.toISOString() ?? null,
+      macBlocked: this.consecutiveMacBlocks >= OFFLINE_AFTER_ERRORS,
     };
   }
 
@@ -220,11 +227,13 @@ export class PollingService extends EventEmitter {
         .then(() => {
           // Başarı: sayaçları sıfırla, normal interval'a dön (mesai/gece duyarlı)
           this.consecutiveErrors = 0;
+          this.consecutiveMacBlocks = 0;
           this.lastSuccessAt = new Date();
           this.totalPolls++;
         })
         .catch((err) => {
           this.consecutiveErrors++;
+          this.consecutiveMacBlocks = this.isMacBlock(err) ? this.consecutiveMacBlocks + 1 : 0;
           this.totalErrors++;
           this.totalPolls++;
           this.lastErrorAt = new Date();

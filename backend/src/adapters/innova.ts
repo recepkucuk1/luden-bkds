@@ -11,6 +11,7 @@
  *  - HTTP hatalarını anlamlı hatalara çevirmek
  */
 
+import { isMacNetworkBlock } from '../services/macNetworkBlock.js';
 import type {
   InnovaLoginResponse,
   InnovaIndividual,
@@ -44,9 +45,14 @@ export class InnovaBryAdapter {
   private loginPromise: Promise<void> | null = null;
 
   private readonly requestTimeoutMs: number;
+  private readonly isMacNetworkBlock: (err: unknown) => boolean;
 
-  constructor(private config: AdapterConfig, opts?: { requestTimeoutMs?: number }) {
+  constructor(
+    private config: AdapterConfig,
+    opts?: { requestTimeoutMs?: number; isMacNetworkBlock?: (err: unknown) => boolean },
+  ) {
     this.requestTimeoutMs = opts?.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
+    this.isMacNetworkBlock = opts?.isMacNetworkBlock ?? isMacNetworkBlock;
   }
 
   /**
@@ -67,7 +73,9 @@ export class InnovaBryAdapter {
    * Verilen credentials ile login deneyip başarılı olup olmadığını döner.
    * Setup wizard "bağlantıyı test et" butonu için.
    */
-  async testCredentials(test: AdapterConfig): Promise<{ ok: boolean; error?: string }> {
+  async testCredentials(
+    test: AdapterConfig,
+  ): Promise<{ ok: boolean; error?: string; macBlocked?: boolean }> {
     const url = `${test.baseUrl}/api/users/login/`;
     try {
       const res = await fetch(url, {
@@ -89,6 +97,9 @@ export class InnovaBryAdapter {
       if (!data.access) return { ok: false, error: 'Beklenmeyen sunucu yanıtı' };
       return { ok: true };
     } catch (err: any) {
+      if (this.isMacNetworkBlock(err)) {
+        return { ok: false, error: "Mac, BRY Takip'in kurum ağına çıkmasını engelliyor", macBlocked: true };
+      }
       const msg = err?.message ?? '';
       if (msg.includes('ECONNREFUSED') || msg.includes('fetch failed')) {
         return { ok: false, error: 'Sunucuya ulaşılamadı. Adres doğru mu? Aynı ağda mısınız?' };

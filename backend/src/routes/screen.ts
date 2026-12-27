@@ -25,10 +25,12 @@ export interface ScreenRouteDeps {
   /** Televizyondaki sayfanın sürümü; değişince sayfa kendini yeniler. */
   pageVersion: string;
   isLocalhost: (req: FastifyRequest) => boolean;
+  /** Abonelik engeli var mı? Telefonlarla aynı karar (services/licenseGate.ts). */
+  isBlocked: () => boolean;
 }
 
 export function registerScreenRoutes(app: FastifyInstance, deps: ScreenRouteDeps): void {
-  const { access, feed, pageVersion, isLocalhost } = deps;
+  const { access, feed, pageVersion, isLocalhost, isBlocked } = deps;
   const disabled = { error: 'Veli ekranı kapalı', disabled: true };
 
   app.get('/api/screen', async (req, reply) => {
@@ -42,7 +44,10 @@ export function registerScreenRoutes(app: FastifyInstance, deps: ScreenRouteDeps
     }
     access.seen(local ? 'bilgisayar' : token!);
     const now = Date.now();
-    return { version: pageVersion, clock: trClock(now), ...(await feed.read(now)) };
+    // Engelde sebep yazılmaz: ekranı veliler okur, sayfa "Şu an bilgi alınamıyor" der.
+    // Bilgisayara kabloyla bağlı ekran da kapanır.
+    const list = isBlocked() ? { ok: false, rows: [] } : await feed.read(now);
+    return { version: pageVersion, clock: trClock(now), ...list };
   });
 
   app.post<{ Body: { code?: unknown } | null }>('/api/screen/pair', async (req, reply) => {

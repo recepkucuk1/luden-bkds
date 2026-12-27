@@ -9,6 +9,7 @@ import { registerRoutes } from './index.js';
 import { InnovaBryAdapter } from '../adapters/innova.js';
 import { AuthService } from '../services/auth.js';
 import { CacheService } from '../services/cache.js';
+import { LicenseGate } from '../services/licenseGate.js';
 import { PollingService } from '../services/polling.js';
 import { PresenceService } from '../services/presence.js';
 import { ScreenAccess } from '../services/screenAccess.js';
@@ -24,6 +25,7 @@ async function setup(t: TestContext) {
   const polling = new PollingService(adapter, cache, 20, 20);
   polling.on('error', () => {});
   const authService = new AuthService(join(dir, 'devices.json'));
+  const licenseGate = new LicenseGate(join(dir, 'license.json'));
   const app = Fastify();
   await app.register(websocket);
   await registerRoutes(app, {
@@ -35,6 +37,7 @@ async function setup(t: TestContext) {
     authService,
     screenAccess: new ScreenAccess(join(dir, 'screen.json')),
     screenPageVersion: 'abc123',
+    licenseGate,
     onConfigured: () => {},
   });
   await app.ready();
@@ -62,7 +65,7 @@ async function setup(t: TestContext) {
     }
     assert.fail('liste gelmedi');
   };
-  return { app, bkds, polling, authService, get, post, pairScreen, untilOk };
+  return { app, bkds, polling, authService, licenseGate, get, post, pairScreen, untilOk };
 }
 
 test('eşlenen televizyon listeyi alır, eşlenmeyen alamaz', async (t) => {
@@ -166,4 +169,52 @@ test('bilgisayarın kendi ekranı kod istemez ve açık ekran sayılır', async 
   assert.equal(await count(), 1);
   await get('/api/screen', await pairScreen());
   assert.equal(await count(), 2);
+});
+
+test('abonelik engelinde veli ekranı da liste göstermez, açılınca aynı izinle sürer', async (t) => {
+  const { bkds, polling, licenseGate, get, pairScreen, untilOk } = await setup(t);
+  const person = bkds.addPerson();
+  bkds.addActivity(person.uuid, 'entry');
+  const token = await pairScreen();
+  polling.start();
+  await untilOk(token);
+
+  await licenseGate.report({ result: 'refused', revoked: true });
+  // Ağdaki televizyon ve bilgisayara kabloyla bağlı ekran
+  for (const [ekranToken, ip] of [[token, LAN], [undefined, '127.0.0.1']] as const) {
+    const res = await get('/api/screen', ekranToken, ip);
+    assert.equal(res.statusCode, 200, ip); // 401 olursa televizyon yeniden kod ister
+    assert.deepEqual([res.json().ok, res.json().rows], [false, []], ip);
+    assert.doesNotMatch(res.body, /abonelik|lisans/i, ip); // velilere abonelikten söz edilmez
+  }
+  assert.equal((await get('/api/screen')).statusCode, 401);
+
+  await licenseGate.report({ result: 'valid', paidUntil: null });
+  await untilOk(token);
+  await untilOk(undefined, '127.0.0.1');
+});
+
+test('yabancı site veli ekranını okuyamaz, açıp kapatamaz; televizyonun kendisi eşlenir', async (t) => {
+  const { app, bkds, polling, get, post, pairScreen, untilOk } = await setup(t);
+  const { full_name } = bkds.addPerson();
+  bkds.addActivity(bkds.individuals.at(-1)!.uuid, 'entry');
+  const token = await pairScreen();
+  polling.start();
+  await untilOk(token);
+
+  const foreign = { host: 'localhost:8787', origin: 'https://ornek.com' };
+  const read = await app.inject({ url: '/api/screen', headers: foreign });
+  assert.equal(read.statusCode, 403);
+  assert.ok(!read.body.includes(full_name));
+  const close = await app.inject({ method: 'POST', url: '/api/screen/disable', headers: foreign });
+  assert.equal(close.statusCode, 403);
+  assert.equal((await get('/api/screen', token)).statusCode, 200);
+
+  const { code } = (await get('/api/screen/settings', undefined, '127.0.0.1')).json();
+  const tv = await app.inject({
+    method: 'POST', url: '/api/screen/pair', remoteAddress: LAN, payload: { code },
+    headers: { host: '192.168.1.10:8787', origin: 'http://192.168.1.10:8787' },
+  });
+  assert.equal(tv.statusCode, 200);
+  assert.equal((await post('/api/screen/disable', {}, '127.0.0.1')).statusCode, 200);
 });

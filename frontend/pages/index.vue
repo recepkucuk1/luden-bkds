@@ -75,33 +75,12 @@ const individualFilter = useIndividualFilter();
 
 // Ortak "şu an" (useLiveData her dakika ilerletir): içerideyken süre canlı sayar
 const now = useState<number>('app-now', () => Date.now());
-let licenseTickTimer: ReturnType<typeof setInterval>;
 
 onMounted(() => {
   // İlk veriyi useLiveData getirir; başka sayfadan dönünce liste tazelenir
   if (snapshot.value || error.value) fetchSnapshot();
   // Tauri içindeyse 5 sn sonra güncelleme kontrolü (PWA'da no-op)
   autoCheckOnStartup(5000);
-
-  // Lisans cache'i yalnızca localhost'ta (Mac/Win Tauri app) anlamlı;
-  // telefondaki PWA Mac'in proxy'si, kendi lisans state'i tutmaz
-  if (auth.isLocalhost()) {
-    license.loadCached();
-    if (license.status.value?.key && license.shouldReverify()) {
-      license.reverify().catch(() => { /* internet yoksa cache geçerli */ });
-    }
-    // 30 dk'da bir background reverify — admin'den iptal makul süre içinde
-    // yansır, kullanıcı uygulamayı kapatıp açmasa bile.
-    licenseTickTimer = setInterval(() => {
-      if (license.status.value?.key && license.shouldReverify()) {
-        license.reverify().catch(() => { /* sessiz */ });
-      }
-    }, 30 * 60 * 1000);
-  }
-});
-
-onUnmounted(() => {
-  if (licenseTickTimer) clearInterval(licenseTickTimer);
 });
 
 const presence = computed(() => snapshot.value?.presence ?? []);
@@ -243,6 +222,7 @@ interface StatusBanner {
   tone: 'danger' | 'warn';
   title: string;
   detail: string;
+  macSteps?: boolean;
   actions: StatusAction[];
 }
 
@@ -251,8 +231,7 @@ const statusBanner = computed<StatusBanner | null>(() => {
   if (bryOutage.value && isViewingToday.value) {
     return {
       tone: 'danger',
-      title: 'BRY sunucusundan veri gelmiyor',
-      detail: outageMessage(bryStatus.value.lastSuccessAt, new Date(now.value)),
+      ...outageNotice(bryStatus.value, new Date(now.value), auth.isLocalhost()),
       actions: [{ kind: 'retry', label: 'Tekrar dene' }],
     };
   }
@@ -281,8 +260,6 @@ const statusBanner = computed<StatusBanner | null>(() => {
 
 <template>
   <div class="wide:grid wide:grid-cols-[minmax(0,1fr)_336px]">
-    <LicenseBlock />
-
     <main class="min-w-0">
       <PageHeader>
         <!-- Başlığın kendisi tarih seçici: görünmez tarih alanı üstünde durur -->
@@ -356,6 +333,7 @@ const statusBanner = computed<StatusBanner | null>(() => {
             :title="statusBanner.title"
             :detail="statusBanner.detail"
           >
+            <MacNetworkSteps v-if="statusBanner.macSteps" />
             <template v-if="statusBanner.actions.length" #actions>
               <template v-for="a in statusBanner.actions" :key="a.label">
                 <button v-if="a.kind === 'retry'" type="button" class="btn btn-outline" @click="fetchSnapshot()">

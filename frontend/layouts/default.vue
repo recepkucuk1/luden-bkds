@@ -14,8 +14,11 @@ interface NavItem {
 }
 
 useLiveData();
+useLicenseCheck();
 
 const auth = useAuth();
+const license = useLicense();
+const { licenseMessage } = useBkds();
 const router = useRouter();
 // Hedef sayfa verisini beklerken bile basılan sekme hemen seçili görünsün
 const path = computed(() => router.currentRoute.value.path);
@@ -33,10 +36,19 @@ const PHONE: NavItem = {
 };
 const items = computed(() => (auth.isLocalhost() ? [...NAV, PHONE] : NAV));
 const current = (item: NavItem) => (item.match.test(path.value) ? 'page' : undefined);
+
+// Abonelik engeli. Telefonda sayfa da kaldırılır: engel kalkınca taze veriyle açılır.
+// Bilgisayarda Ayarlar açık kalır, lisans oradan yenilenir.
+const phoneBlocked = computed(() => !auth.isLocalhost() && licenseMessage.value !== null);
+const computerBlocked = computed(
+  () => auth.isLocalhost() && license.isBlocked.value && !/^\/settings\/?$/.test(path.value),
+);
 </script>
 
 <template>
   <div class="min-h-screen desk:grid desk:grid-cols-[208px_minmax(0,1fr)]">
+    <LicenseBlock v-if="phoneBlocked || computerBlocked" />
+
     <nav
       class="hidden desk:flex sticky top-0 h-screen flex-col gap-0.5 px-3 py-6 bg-surface"
       aria-label="Bölümler"
@@ -59,7 +71,7 @@ const current = (item: NavItem) => (item.match.test(path.value) ? 'page' : undef
     </nav>
 
     <div class="min-w-0 pb-[calc(88px+env(safe-area-inset-bottom))] desk:pb-10">
-      <slot />
+      <slot v-if="!phoneBlocked" />
     </div>
 
     <nav

@@ -13,7 +13,6 @@ import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import Fastify from 'fastify';
-import cors from '@fastify/cors';
 import websocket from '@fastify/websocket';
 
 import { InnovaBryAdapter } from './adapters/innova.js';
@@ -23,6 +22,7 @@ import { PollingService } from './services/polling.js';
 import { ConfigService } from './services/config.js';
 import { AuthService } from './services/auth.js';
 import { ScreenAccess } from './services/screenAccess.js';
+import { LicenseGate } from './services/licenseGate.js';
 import { registerRoutes } from './routes/index.js';
 
 // ─── Config ─────────────────────────────────────────────────
@@ -82,7 +82,6 @@ const app = Fastify({
       },
 });
 
-await app.register(cors, { origin: true, credentials: true });
 await app.register(websocket);
 
 // Tauri ortamında: frontend statik dosyalarını backend'in kendisinden servis et.
@@ -159,6 +158,11 @@ await authService.load();
 const screenAccess = new ScreenAccess(join(DATA_DIR, 'screen.json'));
 await screenAccess.load();
 
+// LicenseGate: abonelik geçersizken telefonları ve veli ekranını kapatır.
+// Bilgisayardaki uygulamayı etkilemez.
+const licenseGate = new LicenseGate(join(DATA_DIR, 'license.json'));
+await licenseGate.load();
+
 // Adapter — config olmasa bile yaratılabilir, sadece kullanıma hazır olmaz
 const adapter = new InnovaBryAdapter({
   baseUrl: initialConfig?.baseUrl ?? '',
@@ -206,6 +210,7 @@ await registerRoutes(app, {
   authService,
   screenAccess,
   screenPageVersion,
+  licenseGate,
   onConfigured,
 });
 

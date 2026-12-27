@@ -12,8 +12,8 @@
  * Machine binding: lisansı bir cihaza bağlar. Aynı key başka cihazdan
  * gelirse `WRONG_MACHINE` döner (Recep manuel reset edebilir).
  *
- * Cache: 24 saatte bir SaaS'a re-verify. Offline'da son bilinen status
- * geçerli sayılır (kurum sahibi internetsiz BKDS izlemeye devam etsin).
+ * Tekrar sorma sıklığı ve engel kuralları: utils/license.ts. Her kontrolün
+ * sonucu arka uca bildirilir; eşli telefonları o açar/kapatır.
  *
  * Plan'lar:
  *   LITE      — ücretsiz, sınırlı (yorumlar yok)
@@ -21,41 +21,15 @@
  *   PRO       — 599 ₺/ay (full feature)
  */
 
+import type { LicenseRemoteStatus, LicenseSnapshot, PhonesState, SubscriptionStatus } from '~/utils/license';
+
 const API_BASE = 'https://brytakip.com';
 const STORAGE_KEY = 'brytakip-license';
 const MACHINE_ID_KEY = 'brytakip-machine-id';
-const REVERIFY_INTERVAL_MS = 60 * 60 * 1000; // 1 saat — admin/iyzico iptalleri makul süre içinde yakalansın
-const PERIODIC_REVERIFY_INTERVAL_MS = 30 * 60 * 1000; // app açıkken 30 dk'da bir background tick
-const NETWORK_GRACE_MS = 24 * 60 * 60 * 1000; // internet 24 saatten fazla yoksa hard-block
 
-// Backend tek plan'a geçti — 'plan' field'ı yerine 'subStatus' kullanılır
-export type LicenseRemoteStatus =
-  | 'ACTIVE'
-  | 'PENDING'
-  | 'EXPIRED'
-  | 'REVOKED'
-  | 'INVALID'
-  | 'WRONG_MACHINE'
-  | 'SUBSCRIPTION_INVALID' // trial bitti veya abonelik EXPIRED/PAST_DUE
-  | 'NETWORK_ERROR';
-
-export type SubscriptionStatus =
-  | 'TRIAL'
-  | 'ACTIVE'
-  | 'CANCELED'
-  | 'EXPIRED'
-  | 'PAST_DUE'
-  | 'NONE'; // backend subscription bulamadı
-
-export interface LicenseStatus {
-  status: LicenseRemoteStatus;
-  subStatus: SubscriptionStatus | null;
-  trialEndsAt: string | null;
-  currentPeriodEnd: string | null;
+export interface LicenseStatus extends LicenseSnapshot {
   expiresAt: string | null;
-  key: string | null;
   kurumEmail: string | null;  // brytakip.com'a yönlendirirken otomatik tanıma için
-  lastVerifiedAt: string | null;
   message?: string;
 }
 
@@ -71,6 +45,22 @@ const isLocalStorageAvailable = (): boolean => {
 export const useLicense = () => {
   const status = useState<LicenseStatus | null>('brytakip-license-status', () => null);
   const verifying = useState<boolean>('brytakip-license-verifying', () => false);
+  /** Arka ucun telefonlar hakkındaki son kararı. */
+  const phones = useState<PhonesState | null>('brytakip-license-phones', () => null);
+  const reportFailed = useState<boolean>('brytakip-license-report-failed', () => false);
+  const { backendUrl } = useBkds();
+
+  /** Kontrol sonucunu arka uca bildir. Başaramazsa sıradaki kontrolde yeniden denenir. */
+  const reportToBackend = async (s: LicenseStatus) => {
+    const body = licenseReport(s);
+    if (!body) return;
+    try {
+      phones.value = await $fetch<PhonesState>(`${backendUrl}/api/license/report`, { method: 'POST', body });
+      reportFailed.value = false;
+    } catch {
+      reportFailed.value = true;
+    }
+  };
 
   /** Stable machine ID — localStorage'da kalıcı, ilk kez random UUID üretir. */
   const getMachineId = (): string => {
@@ -232,26 +222,18 @@ export const useLicense = () => {
     }
 
     saveCached(result);
+    void reportToBackend(result);
     return result;
   };
 
-  /** 24h'dan eski verify varsa true. */
-  const shouldReverify = (): boolean => {
-    if (!status.value?.lastVerifiedAt) return true;
-    const last = new Date(status.value.lastVerifiedAt).getTime();
-    if (Number.isNaN(last)) return true;
-    return Date.now() - last > REVERIFY_INTERVAL_MS;
-  };
-
   /**
-   * Cache'deki key'le sessizce re-verify.
-   * Boot'ta çağırılır, kullanıcıya görünmez. NETWORK_ERROR ise sessiz geç.
+   * Cache'deki key'le sessizce re-verify. `force` yoksa yalnız zamanı geldiyse.
    */
   const reverify = async (force = false): Promise<LicenseStatus | null> => {
     loadCached();
     const cached = status.value;
     if (!cached?.key) return null;
-    if (!force && !shouldReverify()) return cached;
+    if (!force && !reportFailed.value && !isLicenseCheckDue(cached, Date.now())) return cached;
     return verify(cached.key);
   };
 
@@ -288,30 +270,8 @@ export const useLicense = () => {
     return Math.max(0, Math.ceil(ms / (1000 * 60 * 60 * 24)));
   });
 
-  /**
-   * Lisans key var ama lisans kullanılamaz mı?
-   * Hard-block için kritik: bu true ise uygulama BKDS data'sını
-   * göstermemeli, kullanıcıya "ödeme/yenileme" modalı açmalı.
-   *
-   * Network error toleransı: son başarılı verify'den NETWORK_GRACE_MS
-   * (24 saat) geçmemişse, henüz block etme — kullanıcı offline'da çalışabilsin.
-   */
-  const isBlocked = computed(() => {
-    const s = status.value;
-    if (!s?.key) return false; // henüz lisans aktive etmemiş — block değil, "aktive et" UX'i
-    // Sert reddedilenler: hemen block
-    if (s.status === 'INVALID' || s.status === 'REVOKED' || s.status === 'WRONG_MACHINE') return true;
-    if (s.status === 'EXPIRED' || s.status === 'SUBSCRIPTION_INVALID') return true;
-    // Subscription tarafı pasif olduysa block
-    if (s.subStatus === 'EXPIRED' || s.subStatus === 'PAST_DUE' || s.subStatus === 'NONE') return true;
-    // NETWORK_ERROR: 24 saatten az süredir offline'sak block etme
-    if (s.status === 'NETWORK_ERROR') {
-      if (!s.lastVerifiedAt) return true; // hiç verify yapmadıysak block
-      const since = Date.now() - new Date(s.lastVerifiedAt).getTime();
-      return since > NETWORK_GRACE_MS;
-    }
-    return false;
-  });
+  /** Bilgisayar ekranı engellensin mi? Telefonların kararı arka uçtadır (`phones`). */
+  const isBlocked = computed(() => isComputerBlocked(status.value, Date.now()));
 
   /** Aktif aboneliğin dönem bitimine kalan gün. */
   const daysUntilPeriodEnd = computed(() => {
@@ -332,6 +292,7 @@ export const useLicense = () => {
   return {
     status: readonly(status),
     verifying: readonly(verifying),
+    phones: readonly(phones),
     // License flags
     isActive,
     isPending,
@@ -362,7 +323,6 @@ export const useLicense = () => {
     clearCached,
     verify,
     reverify,
-    shouldReverify,
     openCheckoutPage,
   };
 };

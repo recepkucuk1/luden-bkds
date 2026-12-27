@@ -1,11 +1,14 @@
 <script setup lang="ts">
 /**
  * Tam ekran engel: abonelik ya da lisans geçersizken BKDS verisi gösterilmez.
- * Sadece localhost'ta (Mac/Win uygulaması); telefonda bu kontrol bilgisayar
- * üzerinden yapılır.
+ * Ne zaman çıkacağına layouts/default.vue karar verir. Telefonda metin
+ * bilgisayardan gelir; orada yapılacak bir şey olmadığı için düğme de yok.
  */
 const auth = useAuth();
 const license = useLicense();
+const { licenseMessage } = useBkds();
+const isPhone = !auth.isLocalhost();
+const phones = computed(() => phonesNotice(license.phones.value));
 
 const reason = computed(() => {
   if (license.isWrongMachine.value)
@@ -21,7 +24,6 @@ const reason = computed(() => {
 
 <template>
   <div
-    v-if="auth.isLocalhost() && license.isBlocked.value"
     class="fixed inset-0 z-50 bg-canvas overflow-y-auto"
     role="alertdialog"
     aria-modal="true"
@@ -31,9 +33,12 @@ const reason = computed(() => {
       <span class="w-14 h-14 rounded-card bg-danger-soft text-danger grid place-items-center mb-5">
         <Icon name="ban" :size="28" />
       </span>
-      <h2 id="license-block-title" class="text-2xl font-bold mb-2">Uygulama kullanılamaz</h2>
-      <p class="text-muted mb-6">{{ reason }}</p>
-      <div class="space-y-2">
+      <h2 id="license-block-title" class="text-2xl font-bold mb-2">
+        {{ isPhone ? 'Telefonlar şu an kapalı' : 'Uygulama kullanılamaz' }}
+      </h2>
+      <p class="text-muted">{{ isPhone ? licenseMessage : reason }}</p>
+      <p v-if="phones && !isPhone" class="text-muted mt-3">{{ phones }}</p>
+      <div v-if="!isPhone" class="space-y-2 mt-6">
         <button type="button" class="btn btn-primary w-full" @click="license.openCheckoutPage()">
           Aboneliği yönet<Icon name="arrow-up-right" :size="17" />
         </button>
@@ -42,7 +47,7 @@ const reason = computed(() => {
           {{ license.verifying.value ? 'Kontrol ediliyor...' : 'Tekrar dene' }}
         </button>
       </div>
-      <p class="text-sm text-muted mt-6 text-center">
+      <p v-if="!isPhone" class="text-sm text-muted mt-6 text-center">
         Sorun varsa: <a href="mailto:info@brytakip.com" class="link">info@brytakip.com</a>
       </p>
     </div>

@@ -12,6 +12,8 @@ export interface BryStatus {
   online: boolean;
   /** Bilgisayarın BRY sunucusundan en son ne zaman veri alabildiği (ISO). */
   lastSuccessAt: string | null;
+  /** Sunucu değil Mac engelliyor: Yerel Ağ izni uygulamaya işlemiyor. */
+  macBlocked?: boolean;
 }
 
 export interface ConnectionState {
@@ -37,12 +39,36 @@ export function isSilent(lastMessageAt: number, now: number): boolean {
   return now - lastMessageAt > WS_SILENCE_LIMIT_MS;
 }
 
-/** BRY sunucusu kesintisinde kullanıcıya gösterilen açıklama. */
-export function outageMessage(lastSuccessAt: string | null, now: Date): string {
-  const hint =
-    'BRY sunucusu açık mı, ağa bağlı mı? Düzelince liste kendiliğinden yenilenir.';
-  if (!lastSuccessAt) return hint;
+export interface OutageNotice {
+  title: string;
+  detail: string;
+  /** Mac'te izni düzeltme adımları da gösterilsin mi (MacNetworkSteps). */
+  macSteps: boolean;
+}
 
+/** Kesintide kullanıcıya gösterilen açıklama. `onComputer`: uygulamanın kurulu olduğu bilgisayar. */
+export function outageNotice(status: BryStatus, now: Date, onComputer: boolean): OutageNotice {
+  const since = lastDataText(status.lastSuccessAt, now);
+  if (status.macBlocked) {
+    return {
+      title: "Mac, BRY Takip'in kurum ağına çıkmasını engelliyor",
+      detail:
+        since +
+        (onComputer
+          ? 'Uygulama güncellendikten sonra olabilir. Düzeltmek için:'
+          : "Kurumdaki bilgisayarda BRY Takip'i açın; ne yapılacağı orada yazıyor."),
+      macSteps: onComputer,
+    };
+  }
+  return {
+    title: 'BRY sunucusundan veri gelmiyor',
+    detail: `${since}BRY sunucusu açık mı, ağa bağlı mı? Düzelince liste kendiliğinden yenilenir.`,
+    macSteps: false,
+  };
+}
+
+function lastDataText(lastSuccessAt: string | null, now: Date): string {
+  if (!lastSuccessAt) return '';
   const timeZone = 'Europe/Istanbul';
   const at = new Date(lastSuccessAt);
   const day = (d: Date) => d.toLocaleDateString('en-CA', { timeZone });
@@ -51,5 +77,5 @@ export function outageMessage(lastSuccessAt: string | null, now: Date): string {
     day(at) === day(now)
       ? ''
       : `${at.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', timeZone })} `;
-  return `Son veri: ${date}${time}. ${hint}`;
+  return `Son veri: ${date}${time}. `;
 }
