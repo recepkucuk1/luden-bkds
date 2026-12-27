@@ -113,6 +113,7 @@ for (const [name, now, hurries] of [
     const bkds = await startFakeBkds({ people: 2 });
     const adapter = new InnovaBryAdapter({ baseUrl: bkds.url, username: 'u', password: 'p' });
     const polling = new PollingService(adapter, new CacheService(adapter), 20, 60_000);
+    polling.on('error', () => {}); // test biterken yarıda kalan yoklama süreci düşürmesin
     t.after(async () => {
       polling.stop();
       await bkds.close();

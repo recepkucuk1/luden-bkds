@@ -167,6 +167,8 @@ async function wsResult(app: any, headers: object, url = '/ws', remoteAddress = 
       },
     });
     const outcome = await result;
+    // Sunucunun kapattığı bağlantı karşı tarafı 30 sn bekler, testi o kadar uzatır
+    for (const client of app.websocketServer.clients) client.terminate();
     ws.terminate();
     return outcome;
   } catch (err: any) {
