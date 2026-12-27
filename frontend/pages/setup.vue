@@ -33,6 +33,7 @@ const password = ref('');
 
 const submitting = ref(false);
 const errorMsg = ref<string | null>(null);
+const macBlocked = ref(false);
 
 onMounted(async () => {
   // Edit modunda mevcut config'i yükle (şifre dönmez güvenlik için)
@@ -73,6 +74,7 @@ const submitCredentials = async () => {
   }
   submitting.value = true;
   errorMsg.value = null;
+  macBlocked.value = false;
   try {
     const cleanUrl = baseUrl.value.trim().replace(/\/+$/, '');
     // /save endpoint zaten önce testCredentials çağırıp sonra kaydeder
@@ -103,6 +105,7 @@ const submitCredentials = async () => {
     }
   } catch (err: any) {
     errorMsg.value = err?.data?.error || err?.message || 'Bağlantı kurulamadı';
+    macBlocked.value = !!err?.data?.macBlocked;
   } finally {
     submitting.value = false;
   }
@@ -282,7 +285,12 @@ const stepNumber = computed(() => {
         />
         <p v-if="isEdit" class="text-sm text-muted mt-1.5">Güvenlik için mevcut şifre gösterilmez. Yeniden girin.</p>
 
-        <StatusStrip v-if="errorMsg" tone="danger" :title="errorMsg" class="mt-4" />
+        <StatusStrip v-if="errorMsg" tone="danger" :title="errorMsg" class="mt-4">
+          <template v-if="macBlocked">
+            <p>Ekranda izin sorusu varsa <strong>İzin Ver</strong>'e basıp yeniden deneyin. Yoksa:</p>
+            <MacNetworkSteps />
+          </template>
+        </StatusStrip>
         <p class="text-sm text-muted mt-4 mb-6">
           Bu bilgiler bilgisayarınızda macOS Keychain (Mac) ya da güvenli kayıtta saklanır. Kurum dışına çıkmaz.
         </p>

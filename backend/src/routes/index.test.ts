@@ -13,9 +13,13 @@ import { AuthService } from '../services/auth.js';
 import { ScreenAccess } from '../services/screenAccess.js';
 import { startFakeBkds } from '../test-support/fake-bkds.js';
 
-async function setup(t: TestContext, wsHeartbeatMs?: number) {
+async function setup(
+  t: TestContext,
+  wsHeartbeatMs?: number,
+  adapterOpts?: ConstructorParameters<typeof InnovaBryAdapter>[1],
+) {
   const bkds = await startFakeBkds({ people: 3 });
-  const adapter = new InnovaBryAdapter({ baseUrl: bkds.url, username: 'u', password: 'p' });
+  const adapter = new InnovaBryAdapter({ baseUrl: bkds.url, username: 'u', password: 'p' }, adapterOpts);
   const cache = new CacheService(adapter);
   const polling = new PollingService(adapter, cache, 20, 20);
   polling.on('error', () => {});
@@ -180,4 +184,15 @@ test('adresi kodlayarak yazmak izin denetimini aşmaz', async (t) => {
     payload: { baseUrl: 'http://x', username: 'u', password: 'p' },
   });
   assert.equal(save.statusCode, 403);
+});
+
+test('kurulumda Mac engeli ekrana kadar ulaşır', async (t) => {
+  const { app } = await setup(t, undefined, { isMacNetworkBlock: () => true });
+  const res = await app.inject({
+    method: 'POST',
+    url: '/api/setup/save',
+    payload: { baseUrl: 'http://127.0.0.1:1', username: 'u', password: 'p' },
+  });
+  assert.equal(res.statusCode, 400);
+  assert.equal(res.json().macBlocked, true);
 });

@@ -243,6 +243,7 @@ interface StatusBanner {
   tone: 'danger' | 'warn';
   title: string;
   detail: string;
+  macSteps?: boolean;
   actions: StatusAction[];
 }
 
@@ -251,8 +252,7 @@ const statusBanner = computed<StatusBanner | null>(() => {
   if (bryOutage.value && isViewingToday.value) {
     return {
       tone: 'danger',
-      title: 'BRY sunucusundan veri gelmiyor',
-      detail: outageMessage(bryStatus.value.lastSuccessAt, new Date(now.value)),
+      ...outageNotice(bryStatus.value, new Date(now.value), auth.isLocalhost()),
       actions: [{ kind: 'retry', label: 'Tekrar dene' }],
     };
   }
@@ -356,6 +356,7 @@ const statusBanner = computed<StatusBanner | null>(() => {
             :title="statusBanner.title"
             :detail="statusBanner.detail"
           >
+            <MacNetworkSteps v-if="statusBanner.macSteps" />
             <template v-if="statusBanner.actions.length" #actions>
               <template v-for="a in statusBanner.actions" :key="a.label">
                 <button v-if="a.kind === 'retry'" type="button" class="btn btn-outline" @click="fetchSnapshot()">

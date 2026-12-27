@@ -53,3 +53,15 @@ test('cevap vermeyen sunucu süresiz bekletmez', async (t) => {
   ]);
   assert.equal(outcome, 'hata');
 });
+
+test('kurulum denemesi Mac engelini sunucu hatasından ayırır', async () => {
+  const dead = { baseUrl: 'http://127.0.0.1:1', username: 'u', password: 'p' };
+  const blocked = await new InnovaBryAdapter(dead, { isMacNetworkBlock: () => true }).testCredentials(dead);
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.macBlocked, true);
+  assert.match(blocked.error!, /Mac/);
+
+  const down = await new InnovaBryAdapter(dead, { isMacNetworkBlock: () => false }).testCredentials(dead);
+  assert.ok(!down.macBlocked);
+  assert.match(down.error!, /Sunucuya ulaşılamadı/);
+});

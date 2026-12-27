@@ -228,7 +228,9 @@ export async function registerRoutes(app: FastifyInstance, deps: RouteDeps): Pro
     // Önce test et — yanlış bilgi kaydetmeyelim
     const test = await adapter.testCredentials({ baseUrl: cleanUrl, username, password });
     if (!test.ok) {
-      return reply.code(400).send({ error: test.error || 'Kimlik doğrulanamadı' });
+      return reply
+        .code(400)
+        .send({ error: test.error || 'Kimlik doğrulanamadı', macBlocked: test.macBlocked });
     }
 
     await configService.save({ baseUrl: cleanUrl, username, password });

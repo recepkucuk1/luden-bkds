@@ -910,8 +910,11 @@ const notInSecureContext = computed(() => {
               <span class="text-muted">Son başarılı senkronizasyon</span>
               <span>{{ formatRelative(diagnostics.polling.lastSuccessAt) }}</span>
             </div>
+            <StatusStrip v-if="bryStatus.macBlocked" tone="warn" title="Mac, BRY Takip'in kurum ağına çıkmasını engelliyor">
+              <MacNetworkSteps />
+            </StatusStrip>
             <StatusStrip
-              v-if="diagnostics?.polling.isInBackoff && diagnostics?.polling.lastErrorMessage"
+              v-else-if="diagnostics?.polling.isInBackoff && diagnostics?.polling.lastErrorMessage"
               tone="warn"
               title="Son hata"
               :detail="diagnostics.polling.lastErrorMessage"

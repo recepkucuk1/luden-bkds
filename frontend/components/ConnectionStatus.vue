@@ -52,11 +52,13 @@ const clock = computed(() =>
   new Date(now.value).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', hour12: false }),
 );
 
+const outage = computed(() =>
+  bryOutage.value ? outageNotice(bryStatus.value, new Date(now.value), auth.isLocalhost()) : null,
+);
 const problem = computed(() => {
-  if (bryOutage.value) {
-    return outageMessage(bryStatus.value.lastSuccessAt, new Date(now.value));
-  }
-  return error.value;
+  if (!outage.value) return error.value;
+  const { title, detail } = outage.value;
+  return bryStatus.value.macBlocked ? `${title}. ${detail}` : detail;
 });
 </script>
 
@@ -93,7 +95,10 @@ const problem = computed(() => {
           <p v-if="lastUpdateAgo" class="text-muted">Son güncelleme: {{ lastUpdateAgo }}</p>
         </div>
 
-        <p v-if="problem" class="rounded-ctl bg-danger-soft text-danger px-3 py-2.5">{{ problem }}</p>
+        <div v-if="problem" class="rounded-ctl bg-danger-soft text-danger px-3 py-2.5">
+          <p>{{ problem }}</p>
+          <MacNetworkSteps v-if="outage?.macSteps" />
+        </div>
 
         <!-- Telefondan açıldıysa "aynı WiFi'de misin" rehberi -->
         <ul v-if="!auth.isLocalhost() && !wsConnected" class="text-muted space-y-1 list-disc pl-5">

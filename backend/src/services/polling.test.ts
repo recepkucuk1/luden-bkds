@@ -133,3 +133,43 @@ for (const [name, now, hurries] of [
     assert.ok(hurries ? polls > 3 : polls === 1, `${polls} yoklama`);
   });
 }
+
+/** Her yoklaması verilen koda göre düşen polling; 'BLOCK' Mac engelini temsil eder. */
+function failingPolling(t: TestContext, codes: string[]) {
+  let turn = 0;
+  const adapter = {
+    getFullActivitySummary: async () => {
+      const code = codes[Math.min(turn++, codes.length - 1)];
+      if (code === 'OK') return { count: 0, results: [] };
+      throw new Error(code);
+    },
+  } as unknown as InnovaBryAdapter;
+  const polling = new PollingService(
+    adapter, new CacheService(adapter), 1, 1, (err) => (err as Error).message === 'BLOCK',
+  );
+  polling.on('error', () => {});
+  t.after(() => polling.stop());
+  return polling;
+}
+const afterPolls = async (polling: PollingService, count: number) => {
+  polling.start();
+  while (polling.getStats().totalPolls < count) await new Promise((r) => setTimeout(r, 1));
+  polling.stop();
+  return polling.getBryStatus();
+};
+
+test('üst üste Mac engeli durumla birlikte bildirilir', async (t) => {
+  const status = await afterPolls(failingPolling(t, ['BLOCK']), 2);
+  assert.equal(status.online, false);
+  assert.equal(status.macBlocked, true);
+});
+
+test('kapalı sunucunun arasına karışan tek engel hatası Mac engeli sayılmaz', async (t) => {
+  assert.equal((await afterPolls(failingPolling(t, ['DOWN', 'BLOCK']), 2)).macBlocked, false);
+  assert.equal((await afterPolls(failingPolling(t, ['BLOCK', 'BLOCK', 'DOWN']), 3)).macBlocked, false);
+});
+
+test('bağlantı gelince Mac engeli uyarısı kalkar', async (t) => {
+  const status = await afterPolls(failingPolling(t, ['BLOCK', 'BLOCK', 'OK']), 3);
+  assert.deepEqual([status.online, status.macBlocked], [true, false]);
+});
