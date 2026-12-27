@@ -1,6 +1,6 @@
 # Abonelik bitince telefonların da kapanması: tasarım
 
-Tarih: 26 Aralık 2026. Durum: onaylandı ve uygulandı, henüz yayınlanmadı.
+Tarih: 26 Aralık 2026. Durum: onaylandı, uygulandı, v0.9.1 ile yayınlandı.
 
 ## Sorun (denenerek doğrulandı)
 
