@@ -9,6 +9,7 @@ import { registerRoutes } from './index.js';
 import { InnovaBryAdapter } from '../adapters/innova.js';
 import { AuthService } from '../services/auth.js';
 import { CacheService } from '../services/cache.js';
+import { LicenseGate } from '../services/licenseGate.js';
 import { PollingService } from '../services/polling.js';
 import { PresenceService } from '../services/presence.js';
 import { ScreenAccess } from '../services/screenAccess.js';
@@ -24,6 +25,7 @@ async function setup(t: TestContext) {
   const polling = new PollingService(adapter, cache, 20, 20);
   polling.on('error', () => {});
   const authService = new AuthService(join(dir, 'devices.json'));
+  const licenseGate = new LicenseGate(join(dir, 'license.json'));
   const app = Fastify();
   await app.register(websocket);
   await registerRoutes(app, {
@@ -35,6 +37,7 @@ async function setup(t: TestContext) {
     authService,
     screenAccess: new ScreenAccess(join(dir, 'screen.json')),
     screenPageVersion: 'abc123',
+    licenseGate,
     onConfigured: () => {},
   });
   await app.ready();
@@ -62,7 +65,7 @@ async function setup(t: TestContext) {
     }
     assert.fail('liste gelmedi');
   };
-  return { app, bkds, polling, authService, get, post, pairScreen, untilOk };
+  return { app, bkds, polling, authService, licenseGate, get, post, pairScreen, untilOk };
 }
 
 test('eşlenen televizyon listeyi alır, eşlenmeyen alamaz', async (t) => {
