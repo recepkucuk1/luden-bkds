@@ -177,8 +177,8 @@ Sahte BKDS sunucusuyla, önce test sonra kod:
 - Tek bir öğrenciyi ekrandan çıkarma. Çocuğunun görünmesini istemeyen veli çıkarsa eklenir;
   avukat gerekli derse ilk sürüme girer.
 - Sesli okuma, duyuru ve reklam alanı, kurum logosu.
-- Abonelik bitince ekranı kapatma. Bugün telefonlar da kapanmıyor: engel yalnız bilgisayar
-  ekranında. İkisi birlikte, ayrı bir iş olarak ele alınmalı.
+- Abonelik bitince ekranı kapatma. Ayrı iş olarak yapıldı (27 Aralık 2026): ekran telefonlarla
+  aynı anda kapanır, bkz. `2026-12-26-abonelik-engeli-telefon-design.md`.
 
 ## Sıra
 

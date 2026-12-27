@@ -158,7 +158,8 @@ await authService.load();
 const screenAccess = new ScreenAccess(join(DATA_DIR, 'screen.json'));
 await screenAccess.load();
 
-// LicenseGate: abonelik geçersizken telefonları kapatır. Bilgisayarı etkilemez.
+// LicenseGate: abonelik geçersizken telefonları ve veli ekranını kapatır.
+// Bilgisayardaki uygulamayı etkilemez.
 const licenseGate = new LicenseGate(join(DATA_DIR, 'license.json'));
 await licenseGate.load();
 

@@ -405,6 +405,7 @@ export async function registerRoutes(app: FastifyInstance, deps: RouteDeps): Pro
     feed: new ScreenFeed(presence, polling, isScreenActive),
     pageVersion: deps.screenPageVersion,
     isLocalhost,
+    isBlocked: () => licenseGate.isBlocked(),
   });
 
   // ─── Anasayfa snapshot ────────────────────────────────────

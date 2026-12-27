@@ -164,9 +164,9 @@ export const useBkds = () => {
     online: true,
     lastSuccessAt: null,
   }));
-  // Bilgisayara bağlıyız ama o BRY sunucusuna ulaşamıyor
   // Abonelik engeli: telefona gösterilecek metin (yalnız telefonda dolar), yoksa null
   const licenseMessage = useState<string | null>('bkds-license-message', () => null);
+  // Bilgisayara bağlıyız ama o BRY sunucusuna ulaşamıyor
   const bryOutage = computed(() => wsConnected.value && !bryStatus.value.online);
   const lastNotification = useState<{ name: string; type: string; time: string } | null>(
     'bkds-last-notif',

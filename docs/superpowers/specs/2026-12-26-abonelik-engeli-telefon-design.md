@@ -154,10 +154,10 @@ Pencere tarafı:
 
 ## Veli ekranı
 
-Ağdan bağlanan televizyon aynı denetimle telefonlarla birlikte kapatılabilir. Bilgisayara
-HDMI ile bağlı ekran yerel sayılır; onun için `/api/screen` ayrıca denetlemeli. Bu iki
-bağlantı veli ekranı işinde yapılır, burada yalnız ortak denetim hazırlanır. Velilere
-abonelikten söz edilmez; orada "Şu an bilgi alınamıyor" yazmalı.
+Telefonlarla aynı anda kapanır ve açılır (27 Aralık 2026'da eklendi). `/api/screen` telefon
+izninden geçmediği için denetimi `routes/screen.ts` kendisi yapar; böylece bilgisayara HDMI ile
+bağlı ekran da kapanır. Velilere abonelikten söz edilmez: ekranda "Şu an bilgi alınamıyor"
+yazar, sebep cevapta da bulunmaz. Televizyonun izni silinmez.
 
 ## Kapsam dışı
 
