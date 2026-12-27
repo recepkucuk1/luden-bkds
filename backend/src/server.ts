@@ -13,7 +13,6 @@ import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import Fastify from 'fastify';
-import cors from '@fastify/cors';
 import websocket from '@fastify/websocket';
 
 import { InnovaBryAdapter } from './adapters/innova.js';
@@ -82,7 +81,6 @@ const app = Fastify({
       },
 });
 
-await app.register(cors, { origin: true, credentials: true });
 await app.register(websocket);
 
 // Tauri ortamında: frontend statik dosyalarını backend'in kendisinden servis et.

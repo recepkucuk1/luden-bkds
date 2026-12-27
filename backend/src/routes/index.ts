@@ -4,6 +4,7 @@
  * Auth modeli:
  *   - Localhost (Mac webview, Tauri, dev'de Nuxt) → her zaman güvenilir, auth bypass
  *   - LAN (telefonlar) → Authorization: Bearer <token> şart
+ *   - Yabancı web siteleri → localhost'tan gelseler de 403 (originGuard.ts)
  *   - Public endpoint'ler (auth gerekmez): /healthz, /api/setup/status, /api/auth/pair
  *   - Localhost-only endpoint'ler: /api/setup/test, /api/setup/save, /api/auth/pair-code, /api/auth/devices
  *
@@ -34,6 +35,7 @@
  */
 
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { registerOriginGuard } from './originGuard.js';
 import { networkInterfaces, platform, release, arch, totalmem, freemem, uptime } from 'node:os';
 import { readFile, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -130,6 +132,8 @@ const LOCALHOST_ONLY_PATHS = new Set<string>([
 export async function registerRoutes(app: FastifyInstance, deps: RouteDeps): Promise<void> {
   const { adapter, cache, presence, polling, configService, authService, onConfigured } = deps;
   const wsHeartbeatMs = deps.wsHeartbeatMs ?? WS_HEARTBEAT_MS;
+
+  await registerOriginGuard(app);
 
   // ─── Auth middleware (preHandler) ─────────────────────────
   // Sadece /api/ ve /ws path'leri korumalı.
