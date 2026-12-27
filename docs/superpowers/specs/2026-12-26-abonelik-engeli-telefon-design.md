@@ -58,8 +58,8 @@ doğrulanamadı. Bilgisayarın internet bağlantısını kontrol edin."
 Telefonun eşleşmesi silinmez, yeniden kod istenmez. 3 günlük sürede telefonda uyarı çıkmaz.
 
 **Bilgisayar**, bugünkü engel ekranına bir satır eklenir: "Bu durum sürerse eşli telefonlar
-29 Aralık Salı günü kapanacak." ya da "Eşli telefonlar da kapalı." Saat yazılmaz: telefonlar
-o andan sonraki ilk kontrolde kapanır, dakika sözü verilemez.
+ve veli ekranı 29 Aralık Salı günü kapanacak." ya da "Eşli telefonlar ve veli ekranı da
+kapalı." Saat yazılmaz: telefonlar o andan sonraki ilk kontrolde kapanır, dakika sözü verilemez.
 
 Engel ekranı bilgisayarda Ayarlar dışındaki bütün sayfalara gelir. Ayarlar açık kalır,
 çünkü lisans oradan yenileniyor.

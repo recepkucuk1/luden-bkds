@@ -96,8 +96,8 @@ export interface PhonesState {
 
 /** Bilgisayardaki engel ekranına eklenen satır; bilinmiyorsa null. */
 export function phonesNotice(phones: PhonesState | null): string | null {
-  if (phones?.phonesBlocked) return 'Eşli telefonlar da kapalı.';
+  if (phones?.phonesBlocked) return 'Eşli telefonlar ve veli ekranı da kapalı.';
   if (!phones?.phonesCloseAt) return null;
   const day = new Date(phones.phonesCloseAt).toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' });
-  return `Bu durum sürerse eşli telefonlar ${formatDayTr(day)} günü kapanacak.`;
+  return `Bu durum sürerse eşli telefonlar ve veli ekranı ${formatDayTr(day)} günü kapanacak.`;
 }

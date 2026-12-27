@@ -111,12 +111,12 @@ describe('bilgisayardaki engel ekranında telefon satırı', () => {
   it('kapanacağı günü Türkiye gününe göre yazar', () => {
     const at = '2026-12-28T21:30:00.000Z'; // TR'de 29 Aralık 00:30
     expect(phonesNotice({ phonesBlocked: false, phonesCloseAt: at }))
-      .toBe('Bu durum sürerse eşli telefonlar 29 Aralık Salı günü kapanacak.');
+      .toBe('Bu durum sürerse eşli telefonlar ve veli ekranı 29 Aralık Salı günü kapanacak.');
   });
 
   it('kapandıysa söyler', () => {
     expect(phonesNotice({ phonesBlocked: true, phonesCloseAt: '2026-12-28T21:30:00.000Z' }))
-      .toBe('Eşli telefonlar da kapalı.');
+      .toBe('Eşli telefonlar ve veli ekranı da kapalı.');
   });
 
   it('bilgi yoksa satır yok', () => {
