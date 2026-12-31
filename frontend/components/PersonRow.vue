@@ -69,6 +69,7 @@ const onClick = () => {
     </button>
 
     <div v-if="expanded" class="pb-3 desk:px-2.5">
+      <KeepCounting :person="person" :is-today="isToday" class="mb-2" />
       <ActivityList :items="items" :loading="loading" :failed="failed" @retry="load" />
       <NuxtLink
         :to="`/individual/${person.individual.uuid}`"

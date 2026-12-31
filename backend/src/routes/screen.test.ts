@@ -12,6 +12,7 @@ import { CacheService } from '../services/cache.js';
 import { LicenseGate } from '../services/licenseGate.js';
 import { PollingService } from '../services/polling.js';
 import { PresenceService } from '../services/presence.js';
+import { KeepCounting } from '../services/keepCounting.js';
 import { ScreenAccess } from '../services/screenAccess.js';
 import { startFakeBkds } from '../test-support/fake-bkds.js';
 
@@ -32,6 +33,7 @@ async function setup(t: TestContext) {
     adapter,
     cache,
     presence: new PresenceService(adapter, cache),
+    keepCounting: new KeepCounting(join(dir, 'keep-counting.json')),
     polling,
     configService: { isConfigured: () => true } as any,
     authService,

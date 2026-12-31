@@ -57,6 +57,8 @@ export interface PresenceItem {
   // çünkü sık karıştırıyor. Tek okuma varsa lastExit null (kişi içeride sayılır).
   firstEntry: string | null;
   lastExit: string | null;
+  // "Saymaya devam et"e basıldı: son okuma çıkış sayılmadı, lastExit bu yüzden null
+  isContinued: boolean;
   // BRY summary'sinden — o gün manuel eşleştirme yapılmış mı?
   hasManualMatch: boolean;
 }

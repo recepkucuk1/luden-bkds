@@ -1,8 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { InnovaBryAdapter } from '../adapters/innova.js';
 import { CacheService } from './cache.js';
 import { PresenceService } from './presence.js';
+import { KeepCounting } from './keepCounting.js';
 import { startFakeBkds } from '../test-support/fake-bkds.js';
 
 async function setup(people: number) {
@@ -128,6 +132,73 @@ test('bugün içeride olanın dersi aylık ekranlarda da şu ana kadar sayılır
     assert.deepEqual(row(student, '2026-12-22'), [null, 0, null]);
     assert.deepEqual(row(staff.uuid, '2026-12-23'), [390, null, null]); // personele ders yok
   });
+});
+
+// İki kamera 3 sn arayla okudu, 100 dk önce. Düğmeye basılınca bütün ekranlar aynı şeyi söylemeli.
+test('elle sürdürülen sayım yeni okuma gelene kadar bütün ekranlarda işler', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-23T10:40:03+03:00') });
+  const { bkds } = await setup(0);
+  const dir = await mkdtemp(join(tmpdir(), 'brytakip-test-'));
+  const keepCounting = new KeepCounting(join(dir, 'keep-counting.json'));
+  t.after(async () => {
+    await bkds.close();
+    await rm(dir, { recursive: true, force: true });
+  });
+  const { uuid } = bkds.addPerson();
+  const first = '2026-12-23T09:00:00+03:00';
+  const doubled = '2026-12-23T09:00:03+03:00';
+  bkds.addActivity(uuid, 'entry', first);
+  bkds.addActivity(uuid, 'exit', doubled);
+  // Dün de çift okunmuş: geçmiş güne etkisi olmamalı
+  bkds.addActivity(uuid, 'entry', '2026-12-22T09:00:00+03:00');
+  bkds.addActivity(uuid, 'exit', '2026-12-22T09:00:03+03:00');
+
+  // Her seferinde yeni servis: önbellekteki eski cevap sonucu gizlemesin
+  const fresh = () => {
+    const adapter = new InnovaBryAdapter({ baseUrl: bkds.url, username: 'u', password: 'p' });
+    return new PresenceService(adapter, new CacheService(adapter), keepCounting);
+  };
+  const look = async () => {
+    const p = fresh();
+    const card = (await p.getSnapshot()).presence[0];
+    const today = (await p.getIndividualMonth(uuid, '2026-12')).days.find((d) => d.date === '2026-12-23')!;
+    const report = (await p.getMonthlyReport('2026-12')).find((r) => r.date === '2026-12-23')!;
+    const calendar = (await p.getCalendarMonth('2026-12')).days.find((d) => d.isToday)!;
+    return {
+      card: [card.firstEntry, card.lastExit, card.isContinued],
+      person: [today.lessons, today.durationMinutes, today.lastExit],
+      report: [report.lessons, report.durationMinutes, report.lastExit],
+      calendar: calendar.lessons,
+    };
+  };
+  const stopped = {
+    card: [first, doubled, false], person: [0, 0, doubled], report: [0, 0, doubled], calendar: 0,
+  };
+
+  assert.deepEqual(await look(), stopped, 'basılmadan önce');
+
+  await keepCounting.start(uuid, doubled);
+  assert.deepEqual(await look(), {
+    card: [first, null, true], person: [2, 100, null], report: [2, 100, null], calendar: 2,
+  }, 'basılınca');
+
+  await t.test('geçmiş gün kameranın okumalarında kalır', async () => {
+    const card = (await fresh().getSnapshot({ date: '2026-12-22' })).presence[0];
+    assert.deepEqual([card.lastExit, card.isContinued], ['2026-12-22T09:00:03+03:00', false]);
+  });
+
+  await keepCounting.stop(uuid);
+  assert.deepEqual(await look(), stopped, 'durdurunca');
+
+  await keepCounting.start(uuid, doubled);
+  bkds.addActivity(uuid, 'exit', '2026-12-23T09:00:01+03:00'); // sonradan eklenen eski okuma
+  assert.equal((await look()).card[2], true, 'eski okuma bitirmez');
+
+  const left = '2026-12-23T10:40:00+03:00';
+  bkds.addActivity(uuid, 'exit', left);
+  assert.deepEqual(await look(), {
+    card: [first, left, false], person: [2, 100, left], report: [2, 100, left], calendar: 2,
+  }, 'gerçek çıkış okununca');
 });
 
 test('kaydı ya da adı alınamayan kişiler sessizce kaybolmaz', async (t) => {

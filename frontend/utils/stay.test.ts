@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isInside, stayMinutes } from './stay';
+import { isInside, offersKeepCounting, stayMinutes } from './stay';
 
 const at = (hm: string) => `2026-12-23T${hm}:00+03:00`;
 const person = (first: string, last: string) => ({
@@ -33,5 +33,23 @@ describe('isInside — kişi sayfası ana ekranla aynı kuralı kullanır', () =
   });
   it('okuması olmayan içeride değildir', () => {
     expect(isInside([])).toBe(false);
+  });
+});
+
+describe('offersKeepCounting — "Saymaya devam et" kimde görünür', () => {
+  const card = (over: object = {}) => ({
+    individual: { individual_type: 1 }, lastExit: at('09:00') as string | null, isContinued: false, ...over,
+  });
+
+  it('bugün çıkmış görünen öğrencide', () => {
+    expect(offersKeepCounting(card(), true)).toBe(true);
+  });
+  it('sayımı sürdürülen öğrencide: durdurulabilsin', () => {
+    expect(offersKeepCounting(card({ lastExit: null, isContinued: true }), true)).toBe(true);
+  });
+  it('zaten içeride olanda, personelde ve geçmiş günde görünmez', () => {
+    expect(offersKeepCounting(card({ lastExit: null }), true)).toBe(false);
+    expect(offersKeepCounting(card({ individual: { individual_type: 2 } }), true)).toBe(false);
+    expect(offersKeepCounting(card(), false)).toBe(false);
   });
 });

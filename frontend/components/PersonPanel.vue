@@ -28,6 +28,7 @@ const { items, loading, failed, load } = useDayActivities(props, () => ready.val
       <div v-if="!lessonClock" class="grid grid-cols-[40fr_50fr_50fr] gap-[3px] mt-1.5 text-xs text-muted text-right">
         <span v-for="limit in LESSON_THRESHOLDS" :key="limit">{{ limit }} dk</span>
       </div>
+      <KeepCounting :person="person" :is-today="isToday" class="mt-4" />
     </section>
     <p v-else class="mb-6 text-muted">{{ next }}</p>
 

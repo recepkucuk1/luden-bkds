@@ -17,6 +17,7 @@ import websocket from '@fastify/websocket';
 
 import { InnovaBryAdapter } from './adapters/innova.js';
 import { CacheService } from './services/cache.js';
+import { KeepCounting } from './services/keepCounting.js';
 import { PresenceService } from './services/presence.js';
 import { PollingService } from './services/polling.js';
 import { ConfigService } from './services/config.js';
@@ -170,7 +171,10 @@ const adapter = new InnovaBryAdapter({
   password: initialConfig?.password ?? '',
 });
 const cache = new CacheService(adapter);
-const presence = new PresenceService(adapter, cache);
+// "Saymaya devam et": çıkmış görünen öğrencinin elle sürdürülen sayımı
+const keepCounting = new KeepCounting(join(DATA_DIR, 'keep-counting.json'));
+await keepCounting.load();
+const presence = new PresenceService(adapter, cache, keepCounting);
 const polling = new PollingService(adapter, cache);
 
 polling.on('error', (err) => app.log.warn({ err: err?.message }, 'polling error'));
@@ -205,6 +209,7 @@ await registerRoutes(app, {
   adapter,
   cache,
   presence,
+  keepCounting,
   polling,
   configService,
   authService,
