@@ -12,6 +12,7 @@
 
 import type { InnovaBryAdapter } from '../adapters/innova.js';
 import type { CacheService } from './cache.js';
+import type { KeepCounting } from './keepCounting.js';
 import { lessonsFromMinutes } from './lessons.js';
 import type {
   InnovaIndividual,
@@ -78,14 +79,15 @@ const byTime = (a: string, b: string) => Date.parse(a) - Date.parse(b);
  * Tek okuma varsa çıkış henüz olmamıştır (lastExit null). Bugünse kişi hâlâ
  * içeridedir ve süre şu ana kadar işler (ana ekran ve günlük rapor gibi);
  * geçmiş günde ne zaman çıktığı bilinmez, süre null kalır.
+ * `isContinued`: sayım elle sürdürülüyor, son okuma çıkış sayılmaz.
  */
-function dayStay(r: InnovaDailySummary, date: string): {
+function dayStay(r: InnovaDailySummary, date: string, isContinued: boolean): {
   firstEntry: string | null;
   lastExit: string | null;
   durationMinutes: number | null;
 } {
   const firstEntry = r.first_entry || null;
-  const lastExit = r.last_exit && r.last_exit !== firstEntry ? r.last_exit : null;
+  const lastExit = r.last_exit && r.last_exit !== firstEntry && !isContinued ? r.last_exit : null;
   const endMs = lastExit ? Date.parse(lastExit) : isTodayInTurkey(date) ? Date.now() : null;
   const durationMinutes = firstEntry && endMs !== null
     ? Math.max(0, Math.floor((endMs - Date.parse(firstEntry)) / 60000))
@@ -133,7 +135,17 @@ export class PresenceService {
   constructor(
     private adapter: InnovaBryAdapter,
     private cache: CacheService,
+    private keepCounting: Pick<KeepCounting, 'isActive'> = { isActive: () => false },
   ) {}
+
+  /** Sayım elle sürdürülüyor mu? Yalnız bugün için; geçmiş gün kameranın okumalarında kalır. */
+  isContinued(uuid: string, date: string, lastReading: string): boolean {
+    return isTodayInTurkey(date) && this.keepCounting.isActive(uuid, lastReading);
+  }
+
+  private stayOf(r: InnovaDailySummary, date: string) {
+    return dayStay(r, date, this.isContinued(r.individual_uuid, date, r.last_exit));
+  }
 
   /**
    * Anasayfanın ihtiyacı olan tüm veriyi tek bir snapshot olarak döner.
@@ -196,18 +208,21 @@ export class PresenceService {
       // Özet yalnız listede olmayan daha eski bir okuma varsa diye katılıyor.
       //
       // Tek okuma varsa çıkış henüz olmamıştır: lastExit null → UI "içeride" der.
+      // Sayım elle sürdürülüyorsa da öyle.
       const sum = summaryByUuid.get(uuid);
       const firstEntry = [sum?.first_entry, sorted[sorted.length - 1].activity_time]
         .filter((t): t is string => !!t)
         .sort(byTime)[0];
-      const lastExit = last.activity_time !== firstEntry ? last.activity_time : null;
+      const isExit = last.activity_time !== firstEntry;
+      const isContinued = isExit && this.isContinued(uuid, date, last.activity_time);
 
       presence.push({
         individual: ind,
         lastActivity: last,
         todayActivityCount: acts.length,
         firstEntry,
-        lastExit,
+        lastExit: isExit && !isContinued ? last.activity_time : null,
+        isContinued,
         hasManualMatch: !!sum?.has_manuel_match,
       });
     }
@@ -463,7 +478,7 @@ export class PresenceService {
         const ind = individuals.get(r.individual_uuid);
         if (!ind) continue;
 
-        const { firstEntry, lastExit, durationMinutes } = dayStay(r, date);
+        const { firstEntry, lastExit, durationMinutes } = this.stayOf(r, date);
         // Ders sayısı sadece bireyler için anlamlı (personel için MEB ödenek yok)
         const lessons = ind.individual_type === 1 && firstEntry
           ? lessonsFromMinutes(durationMinutes ?? 0).lessons
@@ -597,7 +612,7 @@ export class PresenceService {
       for (const r of list) {
         const ind = individuals.get(r.individual_uuid);
         if (!ind || ind.individual_type !== 1) continue; // yalnız öğrenci
-        const { firstEntry, durationMinutes } = dayStay(r, date);
+        const { firstEntry, durationMinutes } = this.stayOf(r, date);
         if (!firstEntry) continue; // giriş zamanı yoksa gerçek devam sayılmaz
         students++;
         lessons += lessonsFromMinutes(durationMinutes ?? 0).lessons;
@@ -623,7 +638,7 @@ export class PresenceService {
     for (const date of sortedDates) {
       const r = (perDay.get(date) ?? []).find((x) => x.individual_uuid === uuid);
       if (!r) continue; // o gün gelmedi
-      const { firstEntry, lastExit, durationMinutes } = dayStay(r, date);
+      const { firstEntry, lastExit, durationMinutes } = this.stayOf(r, date);
       if (!firstEntry) continue;
       const lessons = individualType === 1 ? lessonsFromMinutes(durationMinutes ?? 0).lessons : 0;
       days.push({ date, lessons, firstEntry, lastExit, durationMinutes });

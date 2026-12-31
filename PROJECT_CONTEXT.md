@@ -191,6 +191,8 @@ Kurumda geçirilen süre  →  Ders sayısı
 
 Hesaplamada **kuralımız:** "İlk hareket = giriş zamanı, son hareket = çıkış zamanı, aradaki fark = toplam süre". Kameranın "giriş/çıkış" tipini umursamıyoruz, çünkü kameralar bazen kafayı karıştırıyor (5 kere "giriş" okuyabilir). İlk-son okuma arasındaki süre ne ise odur. Bu yüzden BKDS özetindeki `first_entry`/`last_exit` tek başına kullanılmaz: onlar yalnız "giriş"/"çıkış" yönlü okumaları sayar, ilk okuma "çıkış" yazılmışsa süre kısa kalır.
 
+**"Saymaya devam et":** İki kamera aynı anda okuyunca ya da çocuk dersin ortasında kameranın önünden geçince ikinci okuma çıkış sayılır ve sayım durur. Bugün çıkmış görünen öğrencinin kartı açılınca bu düğme görünür; basılınca o okuma çıkış sayılmaz, süre ilk okumadan işlemeye devam eder. Bir sonraki kamera okuması sayımı bitirir. Geçmiş günler hep kameranın okumalarına göre hesaplanır. Tasarım: `docs/superpowers/specs/2026-12-31-saymaya-devam-et-design.md`.
+
 ---
 
 ## 6. Geliştirme Süreci ve Mevcut Durum (Faz 12)
@@ -293,7 +295,7 @@ Bu **hızlı pilot dağıtımı** mümkün kılıyor.
 
 **Anahtar tasarım kuralları:**
 - "Kullanıcıdan karar isteme" felsefesi — uygulama otomatik düşünmeli
-- Manuel düzeltme/override **yok** (Recep'in açık tercihi)
+- Manuel düzeltme/override **yok** (Recep'in açık tercihi). Tek istisna: "Saymaya devam et" (bkz. §5)
 - Setup tek seferlik, sonra hiç müdahale gerektirmesin
 - Hata mesajları Türkçe ve insan diliyle ("Sunucuya ulaşılamadı. Aynı ağda mısınız?")
 - Mobile-first — telefon ana cihaz, masaüstü ikincil
@@ -346,7 +348,7 @@ Bu **hızlı pilot dağıtımı** mümkün kılıyor.
 
 5. **GitHub Actions CI/CD** — Mac'te Windows cross-compile yok. GitHub'ın Windows runner'ı kullanılıyor.
 
-6. **"Müdahalesizlik" felsefesi** — Recep'in açık tercihi: kullanıcı uygulamaya hiçbir şey girmemeli, sistem otomatik karar vermeli. Manual override butonları **yok**.
+6. **"Müdahalesizlik" felsefesi** — Recep'in açık tercihi: kullanıcı uygulamaya hiçbir şey girmemeli, sistem otomatik karar vermeli. Manual override butonları **yok**; Recep'in seçtiği tek istisna karttaki "Saymaya devam et" düğmesi (31 Aralık 2026).
 
 7. **Aşama aşama ürün** — her fazda satılabilir bir ürün var. "Mükemmel olmadan satma" düşüncesi reddedildi.
 

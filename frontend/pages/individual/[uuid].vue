@@ -28,6 +28,7 @@ const showDetails = ref(false);
 const { data, pending, error, refresh } = useFetch<{
   individual: Individual;
   activities: Activity[];
+  isContinued: boolean;
 }>(`${backendUrl}/api/individuals/${uuid.value}/activities`, {
   key: `individual-${uuid.value}`,
   headers: authHeaders(),
@@ -40,7 +41,7 @@ const sortedActivities = computed(() => {
   );
 });
 
-const isPresent = computed(() => isInside(sortedActivities.value));
+const isPresent = computed(() => !!data.value?.isContinued || isInside(sortedActivities.value));
 </script>
 
 <template>

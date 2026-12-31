@@ -13,6 +13,7 @@ import { PollingService } from '../services/polling.js';
 import { AuthService } from '../services/auth.js';
 import { ScreenAccess } from '../services/screenAccess.js';
 import { LicenseGate } from '../services/licenseGate.js';
+import { KeepCounting } from '../services/keepCounting.js';
 import { startFakeBkds } from '../test-support/fake-bkds.js';
 
 async function setup(
@@ -28,12 +29,14 @@ async function setup(
   const dataDir = await mkdtemp(join(tmpdir(), 'brytakip-test-'));
   const authService = new AuthService(join(dataDir, 'devices.json'));
   const licenseGate = new LicenseGate(join(dataDir, 'license.json'));
+  const keepCounting = new KeepCounting(join(dataDir, 'keep-counting.json'));
   const app = Fastify();
   await app.register(websocket);
   await registerRoutes(app, {
     adapter,
     cache,
-    presence: new PresenceService(adapter, cache),
+    presence: new PresenceService(adapter, cache, keepCounting),
+    keepCounting,
     polling,
     // Gerçek ConfigService macOS Keychain'e dokunur; test ona hiç yaklaşmasın
     configService: { isConfigured: () => true, publicInfo: () => null } as any,
@@ -469,4 +472,67 @@ test('abonelik engelinde canlı bağlantı giriş-çıkış göndermez, durumu b
   await phone.until((m) => m.type === 'newActivity');
   phone.ws.terminate();
   desk.ws.terminate();
+});
+
+test('telefondan basılan "saymaya devam et" bütün cihazlarda görünür, durdurulunca kalkar', async (t) => {
+  const { app, bkds, authService } = await setup(t);
+  const { phone } = pairPhone(app, authService);
+  const { uuid } = bkds.individuals[0];
+  const doubled = bkds.addActivity(uuid, 'exit'); // sahte sunucu 00:01'de giriş yazmıştı
+  const look = async () => {
+    const card = (await app.inject('/api/snapshot')).json().presence.find((p: any) => p.individual.uuid === uuid);
+    const page = (await app.inject(`/api/individuals/${uuid}/activities`)).json();
+    return [card.lastExit, card.isContinued, page.isContinued];
+  };
+  assert.deepEqual(await look(), [doubled.activity_time, false, false]);
+
+  const { ws, messages, until } = await openWs(app);
+  const url = `/api/individuals/${uuid}/keep-counting`;
+  const res = await phone(url, { method: 'POST', payload: { activityUuid: doubled.uuid } });
+  assert.equal(res.statusCode, 200);
+  await until((m) => m.type === 'snapshotReady');
+  assert.deepEqual(await look(), [null, true, true]);
+
+  messages.length = 0;
+  assert.equal((await phone(`${url}/stop`, { method: 'POST' })).statusCode, 200);
+  await until((m) => m.type === 'snapshotReady');
+  assert.deepEqual(await look(), [doubled.activity_time, false, false]);
+  ws.terminate();
+});
+
+test('ekran eskiyken basılan düğme sonradan okunan gerçek çıkışı yok saymaz', async (t) => {
+  const { app, bkds } = await setup(t);
+  const { uuid } = bkds.individuals[0];
+  const seen = bkds.addActivity(uuid, 'exit', new Date(Date.now() - 60_000).toISOString());
+  const left = bkds.addActivity(uuid, 'exit');
+  const res = await app.inject({
+    method: 'POST', url: `/api/individuals/${uuid}/keep-counting`, payload: { activityUuid: seen.uuid },
+  });
+  assert.equal(res.statusCode, 200);
+  const card = (await app.inject('/api/snapshot')).json().presence.find((p: any) => p.individual.uuid === uuid);
+  assert.deepEqual([card.lastExit, card.isContinued], [left.activity_time, false]);
+});
+
+test('kişinin bugün olmayan okuması üstünden sayım sürdürülemez', async (t) => {
+  const { app, bkds } = await setup(t);
+  const [ali, ayse] = bkds.individuals;
+  const other = bkds.activities.get(ayse.uuid)![0].uuid;
+  for (const payload of [{ activityUuid: other }, { activityUuid: 5 }, {}, undefined]) {
+    const res = await app.inject({ method: 'POST', url: `/api/individuals/${ali.uuid}/keep-counting`, payload });
+    assert.equal(res.statusCode, 404, JSON.stringify(payload));
+    assert.equal(res.json().error, 'Okuma bulunamadı');
+  }
+});
+
+test('eşleşmemiş ya da aboneliği bitmiş telefon sayımı değiştiremez', async (t) => {
+  const { app, bkds, authService } = await setup(t);
+  const { phone } = pairPhone(app, authService);
+  const base = `/api/individuals/${bkds.individuals[0].uuid}/keep-counting`;
+  for (const url of [base, `${base}/stop`]) {
+    assert.equal((await app.inject({ method: 'POST', url, remoteAddress: PHONE_IP })).statusCode, 401, url);
+  }
+  await reportLicense(app, { result: 'refused', revoked: true });
+  for (const url of [base, `${base}/stop`]) {
+    assert.equal((await phone(url, { method: 'POST' })).statusCode, 402, url);
+  }
 });

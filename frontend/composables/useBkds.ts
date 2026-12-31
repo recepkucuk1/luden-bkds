@@ -39,6 +39,7 @@ interface PresenceItem {
   todayActivityCount: number;
   firstEntry: string | null;
   lastExit: string | null;
+  isContinued: boolean;   // sayım elle sürdürülüyor ("Saymaya devam et"); lastExit bu yüzden null
   hasManualMatch: boolean;
 }
 

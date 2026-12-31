@@ -45,6 +45,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { InnovaBryAdapter } from '../adapters/innova.js';
 import type { CacheService } from '../services/cache.js';
+import type { KeepCounting } from '../services/keepCounting.js';
 import { isTodayInTurkey, type PresenceService } from '../services/presence.js';
 import { calculateLessons } from '../services/lessons.js';
 import type { PollingService, NewActivityEvent, BryStatus } from '../services/polling.js';
@@ -78,6 +79,7 @@ export interface RouteDeps {
   adapter: InnovaBryAdapter;
   cache: CacheService;
   presence: PresenceService;
+  keepCounting: KeepCounting;
   polling: PollingService;
   configService: ConfigService;
   authService: AuthService;
@@ -150,7 +152,9 @@ function parseLicenseReport(body: any): LicenseReport | null {
 }
 
 export async function registerRoutes(app: FastifyInstance, deps: RouteDeps): Promise<void> {
-  const { adapter, cache, presence, polling, configService, authService, licenseGate, onConfigured } = deps;
+  const {
+    adapter, cache, presence, keepCounting, polling, configService, authService, licenseGate, onConfigured,
+  } = deps;
   const wsHeartbeatMs = deps.wsHeartbeatMs ?? WS_HEARTBEAT_MS;
 
   await registerOriginGuard(app);
@@ -708,15 +712,47 @@ export async function registerRoutes(app: FastifyInstance, deps: RouteDeps): Pro
       if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
         return reply.code(400).send({ error: 'date YYYY-MM-DD formatında olmalı' });
       }
+      const { uuid } = req.params;
+      const isToday = !date || isTodayInTurkey(date);
       try {
-        const activities = date && !isTodayInTurkey(date)
-          ? await cache.getActivitiesForDate(req.params.uuid, date)
-          : await cache.getActivities(req.params.uuid);
-        const individual = await cache.getIndividual(req.params.uuid).catch(() => null);
-        return { individual, activities };
+        const activities = isToday
+          ? await cache.getActivities(uuid)
+          : await cache.getActivitiesForDate(uuid, date);
+        const individual = await cache.getIndividual(uuid).catch(() => null);
+        const isContinued =
+          isToday && activities.length > 0 && activities.every((a) => keepCounting.isActive(uuid, a.activity_time));
+        return { individual, activities, isContinued };
       } catch (err) {
         return reply.code(404).send({ error: 'Birey bulunamadı' });
       }
+    },
+  );
+
+  // ─── "Saymaya devam et" ───────────────────────────────────
+  // Çıkmış görünen öğrencinin sayımını elle sürdürür (bkz. keepCounting.ts).
+  // Ekran, gördüğü son okumanın kimliğini gönderir: o sırada gerçek çıkış okunmuşsa
+  // sayım sürmez. `snapshotReady` bütün cihazların listesini tazeler.
+  app.post<{ Params: { uuid: string }; Body: { activityUuid?: string } | null }>(
+    '/api/individuals/:uuid/keep-counting',
+    async (req, reply) => {
+      if (!requireConfig(reply)) return;
+      const { uuid } = req.params;
+      const activities = await cache.getActivities(uuid).catch(() => []);
+      const seen = activities.find((a) => a.uuid === req.body?.activityUuid);
+      if (!seen) return reply.code(404).send({ error: 'Okuma bulunamadı' });
+      await keepCounting.start(uuid, seen.activity_time);
+      polling.emit('snapshotReady');
+      return { ok: true };
+    },
+  );
+
+  app.post<{ Params: { uuid: string } }>(
+    '/api/individuals/:uuid/keep-counting/stop',
+    async (req, reply) => {
+      if (!requireConfig(reply)) return;
+      await keepCounting.stop(req.params.uuid);
+      polling.emit('snapshotReady');
+      return { ok: true };
     },
   );
 

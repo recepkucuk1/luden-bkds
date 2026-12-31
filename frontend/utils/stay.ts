@@ -20,3 +20,14 @@ export function stayMinutes(
 export function isInside(readings: Array<{ activity_time: string }>): boolean {
   return readings.length > 0 && readings.every((r) => r.activity_time === readings[0].activity_time);
 }
+
+/**
+ * "Saymaya devam et" bölümü kimde görünür: bugün çıkmış görünen öğrencide ve
+ * sayımı elle sürdürülende (durdurulabilsin diye).
+ */
+export function offersKeepCounting(
+  p: { individual: { individual_type: number }; lastExit: string | null; isContinued: boolean },
+  isToday: boolean,
+): boolean {
+  return isToday && p.individual.individual_type === 1 && (p.lastExit !== null || p.isContinued);
+}
